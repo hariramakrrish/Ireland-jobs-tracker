@@ -704,7 +704,7 @@ function renderTable(jobs) {
       <td class="loc">📍 ${j.location}</td>
       <td><span class="cat-badge" style="${cat(j.category)}">${j.category}</span></td>
       <td>${src}</td>
-      <td class="posted">${j.posted||""}</td>
+      <td class="posted">${(j.posted||"").replace(" (re-posted)", "<br>re-posted")}</td>
       <td><select class="status-sel status-${stc}" onchange="changeStatus('${j.id}',this)">${opts}</select></td>
       <td><div class="actions">
         <a class="btn btn-apply"  href="${j.apply_url}" target="_blank">Apply →</a>
