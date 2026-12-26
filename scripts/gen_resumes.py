@@ -12,7 +12,7 @@ Fallback path : Static role-based content banks (no API key needed). Used when
 
 Layout: Vishnu-format, Times font, A4.
 """
-import difflib, functools, os, re, json, time
+import collections, difflib, functools, math, os, re, json, time
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.units import cm
@@ -629,6 +629,20 @@ def _numbered(work, projects):
             "\n".join(f"P{n}. {title}\n" + "\n".join(f"     - {plain(b)}" for b in lines) for n, (title, lines) in enumerate(projects, 1)))
 
 
+# The tracker files every job it can't place under Full Stack. If the title isn't a developer's, the title decides.
+_A_DEVELOPER = re.compile(r"software|develop|full.?stack|programmer|\bweb\b|\bsde\b|\bswe\b|mobile|\bsdk\b|typescript|embedded|graphics|\bgpu\b|robotics|product engineer|forward deployed|hypervisor")
+_BY_TITLE = [(role, re.compile(rx)) for role, rx in (
+    ("sre_devops",   r"reliab|dev[ -]?(?:sec)?[ -]?ops\b"),
+    ("prod_support", r"security|cyber|threat|vulnerab|penetration|\btvm\b|incident|network|operations engineer|production (?:systems )?engineer|managed operations|manufacturing systems|application analyst|cloud support"),
+    ("python",       r"database|\bdba\b|\betl\b|data (?:engineer|integration|& integration|operations)"),
+    ("data_analyst", r"analyst|product owner|\bbi\b|business intelligence"),
+    ("qa_testing",   r"\bqa\b|\btest\b|validation engineer"),
+    ("ai_ml",        r"\bai\b|\bml\b|machine learning"),
+    ("it_support",   r"administrator|\bict\b|service ?desk|support|technician|technical services|servicenow|\bit (?:systems?|infrastructure|operations|compliance|engineer|specialist)|internship it\b"),
+    ("sre_devops",   r"cloud|finops|platform engineer|capacity|systems? (?:dev )?engineer"),
+)]
+
+
 def get_role_key(category, title=""):
     cat   = (category if isinstance(category, str) else "").lower()
     title = (title if isinstance(title, str) else "").lower()
@@ -656,10 +670,12 @@ def get_role_key(category, title=""):
     if "data analyst" in cat:                                return "data_analyst"
     if "data scientist" in cat:                              return "data_scientist"
     if "ai" in cat or "ml" in cat:                           return "ai_ml"
-    if "production support" in cat or "prod support" in cat: return "prod_support"
+    if "production support" in cat or "prod support" in cat:
+        return "sre_devops" if re.search(r"platform engineer|dev[ -]?(?:sec)?[ -]?ops\b", title) else "prod_support"
     if "it support" in cat or "it " in cat:                  return "it_support"
     if "support" in cat:                                     return "prod_support"
-    if "full stack" in cat:                                  return "full_stack"
+    if "full stack" in cat:
+        return "full_stack" if _A_DEVELOPER.search(title) else next((r for r, rx in _BY_TITLE if rx.search(title)), "full_stack")
     return "java"
 
 def slug(text):
@@ -675,11 +691,11 @@ def slug(text):
 # So the names are taken out of the ad before the model reads it, and its answer
 # is checked.
 
-# Hari's current employer, and that employer's client: never on any resume.
-_EMPLOYER = r"\b(?i:accenture)\b"
-_CLIENT   = (r"(?:\b(?:Meta|META)\b(?!-|\s+(?:tags?|descriptions?|data|analys[ei]s|learning|programming|model\w*)\b)"
+# Never on any resume, whatever the ad says.
+_NEVER_NAMED = r"\b(?i:accenture)\b"
+_PLATFORMS = (r"(?:\b(?:Meta|META)\b(?!-|\s+(?:tags?|descriptions?|data|analys[ei]s|learning|programming|model\w*)\b)"
              r"|\b(?i:facebook|instagram|whatsapp|oculus)\b)")
-_CLIENT   = rf"{_CLIENT}(?:(?:\s*[,/&]\s*|\s+)(?:(?:and|or)\s+)?{_CLIENT})*"      # "Facebook, Instagram and WhatsApp"
+_PLATFORMS = rf"{_PLATFORMS}(?:(?:\s*[,/&]\s*|\s+)(?:(?:and|or)\s+)?{_PLATFORMS})*"      # "Facebook, Instagram and WhatsApp"
 _PRODUCTS = [                 # product names, and what they turn into
     (r"\b(?:Meta|Oculus)\s+(?:Quest|Rift)\b(?:\s+(?:\d\w?|Pro)\b)?", "VR headset"),
     (r"\b(?i:meta|facebook|instagram)(?:\s*(?:,|/|&|and)\s*(?i:meta|facebook|instagram))*\s+(?i:ads?)\b(?:\s+(?i:manager)\b)?",
@@ -768,7 +784,7 @@ class ForbiddenNames:
             rx = rf"(?<![\w@/.])(?:{rx})(?![\w@]|\.(?:com|io|ai|ie|net|org|co)\b)"
             unclear = name.lower() in _ALSO_A_TECHNOLOGY or (" " not in name and _is_ordinary_word(name, ad))
             (self.limited if unclear else self.blocked).append(rx)
-        self.blocked = [(rx, "the company") for rx in self.blocked + [_EMPLOYER]] + [(_CLIENT, "a large-scale online platform")]
+        self.blocked = [(rx, "the company") for rx in self.blocked + [_NEVER_NAMED]] + [(_PLATFORMS, "a large-scale online platform")]
 
     @staticmethod
     def _as_an_employer(rx):
@@ -892,10 +908,12 @@ def _second_look(client, company, lines):
 # the prompt, and take it off these lists.
 
 # Named in ads, not in his profile. Upper and lower case both count.
-_SKILLS_ONLY = """
+_OTHER_TRADES = """
 mechanical, electrical, commissioning, batch record, patient, break/fix, server rack, racks, cooling, trading, underwriting, payroll,
 procurement, tax return, regulatory return, marketing campaign, sales target, student, hospital, logistics, warehouse management, warehouse operation, vehicle, aircraft,
 satellite, semiconductor, insurance claim, manufacturing, shop floor, production line, supply chain,
+"""
+_SKILLS_ONLY = """
 kubernetes, kubectl, k8s, k3s, eks, ecs, ecr, aks, gke, fargate, openshift, rancher, terraform, opentofu, pulumi,
 cloudformation, aws cdk, ansible, saltstack, argocd, argo cd, gitops, infrastructure as code, iac, service mesh, istio,
 linkerd, hashicorp, vagrant, podman, containerd, docker swarm, vmware, vsphere, vcenter, esxi, hyper-v, proxmox, nutanix,
@@ -964,9 +982,16 @@ def _any_of(names):
     return "(?:" + "|".join(re.sub(r"\\ |\\-", r"[\\s-]?", re.escape(w)) for w in sorted(words, key=len, reverse=True)) + r")(?:'?s|es)?"
 
 
-_NOT_HIS = re.compile(rf"(?<!\w)(?:(?i:{_any_of(_SKILLS_ONLY)})|{_any_of(_SKILLS_ONLY_AS_WRITTEN)})(?![\w+#]|-?[Ll]ive\b)"
+_NOT_HIS = re.compile(rf"(?<!\w)(?:(?i:{_any_of(_SKILLS_ONLY + ',' + _OTHER_TRADES)})|{_any_of(_SKILLS_ONLY_AS_WRITTEN)})(?![\w+#]|-?[Ll]ive\b)"
                       r"|(?<!\w)C(?=/C\+\+|, C\+\+| and C\+\+| code\b| programming\b)")
 _NOT_AT_HCL = re.compile(rf"(?i)(?<!\w)(?:{_any_of(_PROJECTS_ONLY)}|(?:trained|training)\b[^.;]*\bmodels?)(?!\w)")
+
+# The tools an ad can ask for, his and others. Words that are also plain English count only as written here.
+_ELSEWHERE = re.sub(r"(?s)hardware, firmware, mother.*", "", _SKILLS_ONLY).replace("\nai, ", "\n").replace(" anthropic,", "").replace(" agentic,", "") + "," + _PROJECTS_ONLY.replace(" ml,", "")
+_HIS_TOOLS = (r"C\+\+|C#|(?:asp)?\.net(?: core)?|java|spring boot|hibernate|jpa|junit|mockito|maven|gradle|python|pandas|numpy|sql|postgresql|postgres|mysql|angular|javascript|typescript|html5?|css3?|aws|ec2|cloudwatch|docker|jenkins|linux|unix|bash"
+              r"|splunk|dynatrace|servicenow|jira|confluence|microservices|ci/cd|kanban|etl|distributed systems|data modell?ing|data warehous(?:e|ing)|unit testing|object-oriented programming|event-driven architecture"
+              r"|incident management|change management|problem management")
+_A_TOOL = re.compile(rf"(?<![\w-])(?:(?i:{_any_of(_ELSEWHERE)}|{_HIS_TOOLS})|{_any_of(_SKILLS_ONLY_AS_WRITTEN)}|React(?:\.js)?|Excel|Spring|Oracle|Git(?:Hub)?|REST(?:ful)? APIs?|S3|Agile|Scrum)(?![\w+#]|-(?!(?:based|powered|driven|native|enabled|related|hosted|managed|backed|compatible|first)\b))")
 
 # Numbers that are part of a name. Any other number is a figure nobody measured.
 _NOT_A_FIGURE = re.compile(
@@ -1051,15 +1076,19 @@ many more most much must never next once only other over same several should sin
 under until upon very were what when where which while whom whose will with within without would your""".split())
 
 
-def _words(text):
+def _stems(text):
     """The words of a text, cut to a rough stem, so that "monitoring" and "monitors" count as one."""
-    out = set()
+    out = []
     for w in re.findall(r"[a-z][a-z'-]{3,}", re.sub(r"</?b>|&\w+;", " ", text).lower()):
         if w in _FILLER:
             continue
         w = re.sub(r"(?:ies|ied)$", "y", re.sub(r"(?:ing|ed|es|s|e|ly|ions?)$", "", w)) if len(w) > 4 else w
-        out.add(w)
+        out.append(w)
     return out
+
+
+def _words(text):
+    return set(_stems(text))
 
 
 @functools.lru_cache(maxsize=1)
@@ -1319,7 +1348,7 @@ def _vary_verbs(lines):
 _A_PAPER = re.compile(r"""(?x)
     (?i:\b(?:certified|certifications?|certificate\ in|accredit\w*|chartered|clearance|vetting|licen[cs]es?(?!\ manag)|degrees?|diplomas?|bachelor'?s?|master'?s|ph\.?d|comptia
         |scrum\ master|(?:green|black)\ belt|ielts|toefl)\b)
-    |\b(?:CCNA|CCNP|CCIE|CCST|CISSP|CISM|CISA|CEH|OSCP|CKA|CKAD|CKS|RHCSA|RHCE|MCSA|MCSE|PMP|CAPM|CFA|FRM|ACCA|CIMA|CPA|ISTQB|CSM|PSM|CSPO|PSPO|SnowPro|JNCIA|[A-Z]{2}-\d{3})\b
+    |\b(?:CCNA|CCNP|CCIE|CCST|CISSP|CISM|CISA|CEH|OSCP|CKA|CKAD|CKS|RHCSA|RHCE|MCSA|MCSE|PMP|CAPM|CFA|FRM|ACCA|CIMA|CPA|ISTQB|VCP|CSM|PSM|CSPO|PSPO|SnowPro|JNCIA|[A-Z]{2}-\d{3})\b
     |(?:^|\s)(?:A|Network|Security|Server|Linux|Cloud|CySA|PenTest)\+(?=$|[\s/)])
     |(?i:\b(?:french|german|spanish|italian|portuguese|dutch|(?<!ui\ )polish|swedish|danish|norwegian|finnish|icelandic|czech|slovak|slovenian|romanian|hungarian|bulgarian|croatian|serbian|greek|turkish
         |arabic|hebrew|persian|farsi|dari|pashto|russian|ukrainian|lithuanian|latvian|estonian|mandarin|cantonese|chinese|japanese|korean|vietnamese|thai|malay|indonesian|tagalog|filipino|bengali
@@ -1350,55 +1379,205 @@ def _items(line):
     head, dash, rest = line.partition("–")
     if not dash:
         head, rest = "", line
-    return (head + "–  " if dash else ""), [i.strip(" .") for i in re.split(r",\s*(?![^()]*\))", rest) if i.strip(" .")]
+    return (re.sub(r"\s+$", "", head) + "  –  " if dash else ""), [i.strip().rstrip(" .") for i in re.split(r"[,;]\s*(?![^()]*\))", rest) if i.strip(" .")]
 
 
 def _is_a_skill(item):
     return not _A_PAPER.search(item) and not _NOT_A_SKILL.search(item)
 
 
-def _no_papers(skills):
+# Different spellings of one thing. The ad's most used one stays.
+_ONE_THING = [re.compile(rx) for rx in (
+    r"infrastructure[ -]as[ -]code|iac", r"large[ -]language models?|llms?", r"machine[ -]learning|ml", r"deep[ -]learning", r"retrieval[ -]augmented(?: generation)?(?: \(rag\))?|rag",
+    r"model context protocol|mcp", r"gcp|google cloud(?: platform)?(?:['’]s)?", r"go|golang", r"postgres(?:ql)?", r"kubernetes|k8s", r"rest(?:ful)? apis?", r"argo ?cd", r"data modell?ing",
+    r"data warehous(?:e|es|ing)", r"data lakes?", r"single[ -]sign[ -]on|sso", r"(?:o|m|office ?|microsoft )365", r"javascript|js", r"node\.?js", r"react(?:\.?js)?", r"power ?bi", r"(?:microsoft )?azure",
+    r"test[ -]driven(?: development)?|tdd", r"behaviou?r[ -]driven(?: development)?|bdd", r"fine[ -]tun(?:e|ing)", r"a/b test(?:s|ing)", r"slis?|sli['’]s", r"slos?|slo['’]s", r"least[ -]privilege",
+    r"penetration test(?:s|ing)?", r"vulnerability[ -](?:management|assessments?|scanning)", r"role-based access(?: control)?|rbac", r"ci ?/ ?cd(?: pipelines?)?", r"agile|agile/scrum|agile methodolog(?:y|ies)",
+    r"(?:asp)?\.net(?: core)?", r"microservices(?: architecture)?", r"incident (?:management|response)", r"\w+ change management|change[ -](?:control|management)")]
+_BETTER = {"retrieval-augmented": "retrieval-augmented generation", "retrieval augmented": "retrieval-augmented generation", "machine-learning": "machine learning", "html": "HTML", "css": "CSS", "fine-tune": "fine-tuning",
+           "test-driven": "test-driven development", "test driven": "test-driven development", "behaviour-driven": "BDD", "behavior-driven": "BDD", "google cloud's": "Google Cloud", "google cloud’s": "Google Cloud",
+           "guidewire": "Guidewire", "sli's": "SLIs", "slo's": "SLOs", "role-based access": "role-based access control", "infrastructure-as-code": "Infrastructure as Code", "vulnerability-management": "vulnerability management"}
+
+
+def _one_name(item):
+    """The same key for "Golang" and "Go", "IaC" and "infrastructure as code", "GPU" and "GPUs"."""
+    item = item.lower().strip()
+    return next((n for n, rx in enumerate(_ONE_THING) if rx.fullmatch(item)), item.rstrip("s"))
+
+
+def _shorten(groups, asked, most):
+    """Take out what the ad doesn't ask for, from the longest line first, until the section fits."""
+    while sum(len(re.sub(r"</?b>", "", h)) + len(", ".join(i)) for h, i in groups) > most:
+        longest = max((n for n, (h, i) in enumerate(groups) if len(i) > 3 and not all(map(asked, i))), key=lambda n: len(groups[n][1]), default=None)
+        if longest is None:
+            break
+        items = groups[longest][1]
+        items.remove([i for i in items if not asked(i)][-1])
+    return [head + ", ".join(items) + "." for head, items in groups if items]
+
+
+def _no_papers(skills, ad="", most=760):
     """Trust & Safety ads ask for judgement and care, so those stay in. Papers and languages don't."""
-    out = []
+    groups = []
     for head, items in (_items(line) for line in skills if isinstance(line, str)):
         items = [i for i in items if not _A_PAPER.search(i)]
         if items:
-            out.append(("<b>Core Strengths</b>  –  " if _A_PAPER.search(head) else head) + ", ".join(items) + ".")
-    return out
+            groups.append(("<b>Core Strengths</b>  –  " if _A_PAPER.search(head) else head, items))
+    return _shorten(groups, lambda i: re.search(rf"(?<!\w){re.escape(i.lower())}(?!\w)", ad.lower()), most)
 
 
-def _fit_skills(skills, keywords, ad, most=900):
-    """The skills section: every keyword of the ad, nothing that isn't a skill, and no longer than it
-    has to be. What isn't in the ad goes first when it gets too long."""
+# What he used at HCL, for a skills section that would be thin otherwise.
+_AT_WORK = {True:  ["Java", "Spring Boot", "React", "Angular", "Python", "SQL", "PostgreSQL", "MySQL", "Oracle", "AWS (EC2, S3, Lambda)", "Docker", "Jenkins", "Git", "Splunk", "Jira"],
+            False: ["ServiceNow", "Jira", "Confluence", "Splunk", "Dynatrace", "Linux", "Python", "shell scripting", "SQL", "PostgreSQL", "Oracle", "AWS (EC2, S3, Lambda)", "Docker", "Jenkins", "Git"]}
+
+
+def _fit_skills(skills, keywords, ad, most=760, builds=True):
+    """The skills section: every keyword of the ad, nothing that isn't a skill, at most seven lines.
+    If it gets too long, his skills that the ad doesn't ask for go first."""
     in_ad = lambda k: re.search(rf"(?<![\w+#]){re.escape(k.lower())}(?![\w+#])", ad.lower())
-    asked = lambda item: any(in_ad(k) for k in [item, *re.split(r"\s*[(),/]\s*", item)] if len(k) > 1 or k in "CR")
-    lines = [_items(line) for line in skills if isinstance(line, str)]
-    seen, out = set(), []
-    for head, items in lines:
+    asked = lambda item: any(in_ad(k) for k in [item, *re.split(r"\s*[(),/]\s*", item)] if len(k) > 1 or k in ("C", "R"))
+
+    def his_or_asked(item):
+        """The item without the tools that are neither his nor in the ad: AWS (EC2, RDS) becomes AWS (EC2)."""
+        head, bracket, rest = item.partition("(")
+        inside = [i for i in re.split(r"\s*,\s*", rest.rstrip(") ")) if i and all(in_ad(m.group(0)) for m in _NOT_HIS.finditer(i))]
+        if not all(in_ad(m.group(0)) for m in _NOT_HIS.finditer(head)):
+            return ""
+        return head.strip() + (" (" + ", ".join(inside) + ")" if inside else "")
+
+    seen, groups, extra = [], [], []
+    for head, items in (_items(line) for line in skills if isinstance(line, str)):
         kept = []
-        for i in items:
-            if _is_a_skill(i) and i.lower() not in seen:
-                seen.add(i.lower())
+        for i in map(his_or_asked, items):
+            if i and _is_a_skill(i) and i.lower() not in seen:
+                seen.append(i.lower())
                 kept.append(i)
-        if kept:
-            out.append((head, kept))
-    size = lambda: sum(len(re.sub(r"</?b>", "", h)) + len(", ".join(i)) for h, i in out)
-    while size() > most:                           # his own skills that the ad doesn't ask for, longest line first
-        extra = [(len(items), n) for n, (h, items) in enumerate(out) if any(not asked(i) for i in items) and len(items) > 3]
-        if not extra:
-            break
-        items = out[max(extra)[1]][1]
-        items.remove([i for i in items if not asked(i)][-1])
-    have, missing = " ".join(i for h, items in out for i in items).lower(), []
+        if re.search(r"(?i)\b(?:certifications?|qualifications?|licen[cs]es|clearances?|spoken)\b", head):
+            continue                               # his certificates have a section of their own
+        if re.search(r"(?i)\b(?:additional|other|misc|communication|collaboration|leadership|soft|interpersonal|problem.solving|decision.making)", head):
+            extra += kept
+        elif kept:
+            groups.append((head, kept))
+    forgotten, have = [], {_one_name(p) for i in seen for p in [i, *re.split(r"\s*[(),/]\s*", i)] if p}
     for k in keywords if isinstance(keywords, list) else []:
-        k = k.strip(" .") if isinstance(k, str) else ""
+        k = k.strip().rstrip(" .") if isinstance(k, str) else ""
         if (1 < len(k) <= 40 and len(k.split()) <= 4 and in_ad(k) and _is_a_skill(k)
-                and (_SHORT_NAME.match(k) or _NOT_HIS.search(k) or _NOT_AT_HCL.search(k))
-                and not re.search(rf"(?<![\w+#]){re.escape(k.lower())}(?![\w+#])", have) and k.lower() not in [m.lower() for m in missing]):
-            missing.append(k)
-    if missing:
-        out.append(("<b>Additional Skills</b>  –  ", missing[:12]))
-    return [head + ", ".join(items) + "." for head, items in out]
+                and (_SHORT_NAME.match(k) or _A_TOOL.search(k))
+                and not re.search(rf"(?<![\w+#]){re.escape(k.lower())}(?![\w+#])", " ".join(seen)) and _one_name(k) not in have):
+            seen.append(k.lower())
+            have.add(_one_name(k))
+            forgotten.append(_BETTER.get(k.lower(), k))
+    while len(groups) > 6:                         # the groups the ad cares about least join the last line
+        extra += groups.pop(min(range(len(groups)), key=lambda n: (sum(1 for i in groups[n][1] if asked(i)), len(groups[n][1]), -n)))[1]
+    groups.append(("<b>Additional Skills</b>  –  ", extra + forgotten[:12]))
+    if sum(len(", ".join(i)) for _, i in groups) < 380:
+        named = " ".join(seen)
+        more = [t for t in _AT_WORK[builds] if not re.search(rf"(?<![\w+#]){re.escape(t.split(' (')[0].lower())}(?![\w+#])", named)]
+        if len(more) > 2:
+            groups.insert(-1, ("<b>Core Tools</b>  –  ", more))
+    return _shorten(groups, asked, most)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# WITHOUT AI: when Gemini can't be reached, his lines and projects that
+# fit the ad best, as they are, and the ad's tools in the skills
+# ═══════════════════════════════════════════════════════════════════
+_TO_BOLD = re.compile(r"(?<!\w)(?:Java Spring Boot|Spring Boot|Java 8|Java|microservices|REST APIs?|Hibernate/JPA|JUnit|Mockito|Python|pandas|SQL|PostgreSQL|MySQL|Oracle|React|Angular|JavaScript|TypeScript|HTML|CSS"
+                      r"|AWS EC2|AWS|CloudWatch|Docker|Jenkins|CI/CD|Git|Linux|shell scripts|Splunk|Dynatrace|ServiceNow|Jira|Confluence|P1/P2 incidents|root cause analysis|root cause|SLAs?|runbooks|UAT|ETL"
+                      r"|dashboards|Agile/Scrum|unit and integration tests|design patterns|data validation|reconciliation|change control|GDPR|ERP|Power BI|Tableau|Power Query|DAX|scikit-learn|FastAPI|Flask)(?!\w)")
+_BUILDING, _SUPPORT = re.compile(r"Spring Boot|React|Angular|Hibernate|JUnit|microservices"), re.compile(r"(?i)incident|ticket|runbook|known.error|go-live|support team|production (?:issue|problem)s")
+# The seventh bullet, and how many bullets may be about support or about building (his split, see _SHAPE).
+_LAST, _MOST = {}, {}
+for _r in _SHAPE:
+    _LAST[_r] = re.compile({"prod_support": "Linux|shell", "it_support": "Confluence|Python", "data_analyst": "(?i)automated|scheduled", "sre_devops": "Docker", "qa_testing": "Jenkins|release"}.get(_r, "Docker|AWS"))
+    _MOST[_r] = {"prod_support": (9, 1), "it_support": (9, 0), "sre_devops": (5, 1), "data_analyst": (1, 0), "data_scientist": (1, 1), "python": (2, 1), "ai_ml": (2, 3)}.get(_r, (2, 9))
+
+
+# What the words of a line say about a job: tools most, then topics, then words that fit many jobs.
+_SAYS = (
+    (3, """java spring boot python react angular typescript javascript html css docker jenkins aws lambda cloudwatch linux shell cron splunk dynatrace servicenow jira confluence postgresql mysql oracle
+        hibernate mockito maven pandas numpy fastapi flask tableau openfeign scikit-learn microservices sql etl uat erp git jpa p1 ci/cd gdpr observability front-end frontend back-end backend full-stack"""),
+    (2, """incidents tickets runbooks triage escalating monitoring alerts root handovers dashboards reports reporting pipelines migration reconciliation validation validated tests testing tested regression defects
+        automated automation scripts deploy deployed deployments released releases containers images queries database databases schema indexes integrated integration third-party payments payment transaction
+        transactions fraud audit regulated latency throughput object-oriented requirements endpoints api authentication forecast classification predict anomalies statistical model segments lineage definitions"""),
+    (1, """data users stakeholders business analysts documented documentation change control configuration support performance trends patterns analysis analysed components reusable screens browser server cloud health
+        errors logs scheduled agile sprints investigated troubleshooting knowledge guides articles code reviewed design interactive cleaning cleaned datasets operations operational production customer sla qa""")
+)
+
+
+def _terms(text):
+    """Stems, and the short names they leave out."""
+    text = re.sub(r"</?b>|&\w+;", " ", text).lower()
+    return _stems(text) + [w.rstrip("s") if w in ("apis", "slas") else w for w in re.findall(r"\b(?:sql|aws|apis?|etl|uat|slas?|erp|qa|css|git|p1|gdpr|jpa|ci/cd)\b", text)]
+
+
+_WEIGHT = {t: w for w, words in reversed(_SAYS) for t in _terms(words)}
+
+
+def _bold_for(line, ad):
+    """Bold on the one or two terms of the line that the ad uses too."""
+    plain, wanted = re.sub(r"</?b>", "", line), set(_terms(ad))
+    found = [m for m in _TO_BOLD.finditer(plain) if set(_terms(m.group(0))) <= wanted][:2]
+    if not found or not ad:
+        return line
+    for m in reversed(found):
+        plain = plain[:m.start()] + "<b>" + m.group(0) + "</b>" + plain[m.end():]
+    return plain
+
+
+def pick_for_the_ad(job, skills=None):
+    """(bullets, skills, projects) for this job without AI. `skills`: lines to start from, if there are better ones than the role's."""
+    text  = lambda k: job.get(k) if isinstance(job.get(k), str) else ""
+    role  = get_role_key(text("category"), text("title"))
+    names = ForbiddenNames(text("company").strip(), text("description"))
+    title, ad = names.take_out(text("title")), names.clean_ad(text("description"))
+    own, work, projects = CONTENT[role]["bullets"], *_material(role)
+    if not ad.strip():
+        return own, CONTENT[role]["skills"], CONTENT[role]["projects"]
+
+    asked = {t: 1 + math.log(n) for t, n in collections.Counter(_terms(ad)).items()}
+    for t in _terms(title):
+        asked[t] = 2 * asked.get(t, 1)
+    covered = set()
+
+    def fit(line):
+        """How well a line answers the ad. Points that are on the page already count for less."""
+        terms = {t for t in _terms(line) if t in _WEIGHT}
+        return sum(_WEIGHT[t] * asked[t] * (0.35 if t in covered else 1) for t in terms if t in asked) / (6 + sum(_WEIGHT[t] for t in terms)) ** 0.5
+
+    support, build = _MOST[role]
+    chosen = []
+
+    def take(pool, count):
+        for _ in range(count):
+            left = [l for l in pool if l not in chosen and not any(_says_the_same(l, c, 0.45) for c in chosen)
+                    and (not _SUPPORT.search(l) or sum(bool(_SUPPORT.search(c)) for c in chosen) < support)
+                    and (not _BUILDING.search(l) or sum(bool(_BUILDING.search(c)) for c in chosen) < build)]
+            if left:
+                chosen.append(max(left, key=lambda l: fit(l) * (1.15 if l in own else 1) + (l in own)))
+                covered.update(_terms(chosen[-1]))
+
+    chosen.append(own[0])                          # three on the trade itself …
+    covered.update(_terms(own[0]))
+    take(own[1:5], 2)
+    last = [l for l in work if _LAST[role].search(l)]
+    take([l for l in work if l not in last], 3)    # … three on what this ad stresses …
+    take(last, 1)                                  # … and one on Docker and AWS or the like
+    take(work, 7 - len(chosen))
+    covered.clear()
+    lines = [{"text": _bold_for(l, ad), "project": ""} for l in chosen[:1] + sorted(chosen[1:3], key=fit, reverse=True) + sorted(chosen[3:6], key=fit, reverse=True) + chosen[6:]]
+    _vary_verbs(lines)
+
+    mine  = [t for t, _ in CONTENT[role]["projects"]]
+    must  = {"java": "Microservices Platform", "data_scientist": "Predict|Forecast|Classif|Anomaly", "ai_ml": "Predict|Forecast|Classif|Anomaly"}.get(
+        role, "Microservices Platform" if role == "full_stack" and re.search(r"(?i)back-?end|microservices?|payments?|\bjava\b|spring|\bapis?\b", ad) else "")
+    rank  = sorted(projects, key=lambda p: -fit(" ".join((p[0], *p[1]))) * (1.8 if p[0] in mine else 1))
+    first = next((p for p in rank if must and re.search(must, p[0])), rank[0])
+    pair  = [first, next(p for p in rank if p is not first)]
+
+    tools  = collections.Counter(m.group(0) for m in _A_TOOL.finditer(ad))
+    skills = _fit_skills(skills or CONTENT[role]["skills"], [t for t, _ in tools.most_common(40)], ad, builds=_MOST[role][1] > 1)
+    return [l["text"] for l in lines], names.clean_skills(skills), [(t, [_bold_for(b, ad) for b in bl]) for t, bl in pair]
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1439,6 +1618,9 @@ def _retry_or_raise(e, attempt, retry, label):
     if "RESOURCE_EXHAUSTED" in msg and "PerDay" in msg:
         _DAILY_QUOTA_HIT = True
         raise RuntimeError(f"{label}: daily quota exhausted — AI disabled for rest of run")
+    if "credits are depleted" in msg:
+        _DAILY_QUOTA_HIT = True
+        raise RuntimeError(f"{label}: the prepaid Gemini credit is used up (top it up in Google AI Studio) — AI disabled for rest of run")
     if attempt < retry:
         time.sleep(20 if "RESOURCE_EXHAUSTED" in msg else 3)
         return
@@ -1599,7 +1781,7 @@ Return ONLY this JSON:
             _only_backed(client, title, description, lines, work)
             if names.limited:
                 _second_look(client, company, lines)
-            skills = _fit_skills(data["skills"], data.get("jd_keywords"), description)
+            skills = _fit_skills(data["skills"], data.get("jd_keywords"), description, builds=_MOST[role][1] > 1)
             found  = names.to_rewrite(*(l["text"] for l in lines), *skills)
             if found and attempt < retry:
                 note = _rewrite_note(found)
@@ -1630,7 +1812,7 @@ TS_CURRENT_HDR  = ("Trust &amp; Safety Agent  —  Professional Services Firm, D
 TS_HCL_HDR      = ("Software Engineer  —  HCL Technologies, Chennai, India", "Sep 2021 – Jan 2025")
 
 # Neither that employer nor its client may be identifiable on the resume.
-_TS_CLIENT_LEAK = re.compile(r"(?i)\b(accenture|meta|facebook|instagram|whatsapp|messenger|threads|oculus)\b")
+_TS_NAMES = re.compile(r"(?i)\b(accenture|meta|facebook|instagram|whatsapp|messenger|threads|oculus)\b")
 
 TS_STATIC = {
     "current": [
@@ -1648,7 +1830,7 @@ TS_STATIC = {
         "Handled <b>P1/P2 incidents</b> for a banking client's applications, from first triage to resolution, within strict <b>SLAs</b>.",
         "Managed incident, problem, and change tickets in <b>ServiceNow</b>, escalating to the right resolver groups and documenting root cause for every case.",
         "Monitored production health with <b>Splunk</b> and <b>Dynatrace</b>, spotting abnormal transaction patterns early and giving stakeholders clear, timely status updates.",
-        "Wrote runbooks and knowledge-base articles in <b>Confluence</b>, so that recurring issues were handled the same way every time.",
+        "Documented recurring issues in <b>Confluence</b> runbooks and knowledge-base articles, so that they were handled the same way every time.",
     ],
     "skills": [
         "<b>Trust &amp; Safety</b>  –  Content moderation, policy enforcement, community standards, escalation handling, abuse and fraud pattern detection.",
@@ -1721,12 +1903,10 @@ HIS PROJECTS (the only ones he has)
 {project_lines}
 
 HARD CONSTRAINTS — violation = rewrite before answering:
-TS-1. Neither the current role's employer nor its client may EVER be
-      identifiable. Never name an employer for that role. Never write Meta,
-      Facebook, Instagram, WhatsApp, Messenger, Threads, Oculus, or any product
-      of that client. Say "a large-scale online platform" if needed. Never name
-      the hiring company either ("the company" in the ad): he has never worked
-      on its products or teams.
+TS-1. The current role is confidential. Never name a company, platform, app or product
+      for it, and nothing that would tell which one it is. Say "a large-scale online
+      platform" if needed. Never name the hiring company either ("the company" in the
+      ad): he has never worked on its products or teams.
 TS-2. "current": EXACTLY 4 bullets, present tense, tailored to this JD's
       Trust & Safety duties (moderation, policy, escalations, investigations,
       quality, risk — whatever the JD emphasises).
@@ -1767,7 +1947,7 @@ Return ONLY this JSON (no markdown fences):
                 ),
             )
             data = json.loads((response.text or "").strip())
-            out   = {"current": data["current"][:4], "skills": _no_papers(data["skills"])}
+            out   = {"current": data["current"][:4], "skills": _no_papers(data["skills"], description)}
             if len(out["current"]) != 4 or len(data["hcl_java"]) < 3 or len(data["hcl_prod"]) < 4:
                 raise KeyError("wrong bullet counts")
             lines = _read_bullets(data["hcl_java"][:3] + data["hcl_prod"][:4], work, 7) + _read_projects(data["projects"], projects, 1)
@@ -1785,8 +1965,8 @@ Return ONLY this JSON (no markdown fences):
             hcl = [l["text"] for l in lines if not l["project"]]
             out.update(current=[names.take_out(b) for b in out["current"]], skills=names.clean_skills(out["skills"]),
                        hcl_java=hcl[:3], hcl_prod=hcl[3:], projects=_as_projects(lines))
-            if _TS_CLIENT_LEAK.search(json.dumps(out)):
-                raise KeyError("client name leaked")
+            if _TS_NAMES.search(json.dumps(out)):
+                raise KeyError("a name that must not be there")
             return out
         except (json.JSONDecodeError, KeyError, TypeError) as e:
             if attempt < retry:
@@ -1812,13 +1992,14 @@ def make_ts_resume(filename, content):
 # ═══════════════════════════════════════════════════════════════════
 def make_resume(filename, exp_bullets, skills, proj_list, certs,
                 roles=None, exp_header="Professional Experience  —  3.5 Years",
-                page_break_before_certs=True):
+                page_break_before_certs=True, tight=0):
+    # tight: 0 = the normal look, 1 and 2 = a little less space, for a long page 1.
     # roles: optional list of (left_header, right_dates, bullets). When None,
     # the single HCL role is rendered from exp_bullets (every domain except
     # Trust & Safety uses this default path).
     text = " ".join([*exp_bullets, *skills, *certs, *(x for t, bl in proj_list for x in (t, *bl)),
                      *(x for left, _, bl in roles or [] for x in (left, *bl))])
-    confidential = re.search(f"{_EMPLOYER}|{_CLIENT}", text)
+    confidential = re.search(f"{_NEVER_NAMED}|{_PLATFORMS}", text)
     if confidential:
         raise ValueError(f"not written: it names {confidential.group(0)}")
 
@@ -1836,18 +2017,20 @@ def make_resume(filename, exp_bullets, skills, proj_list, certs,
 
     name_s      = ParagraphStyle("name",  fontName="Helvetica-Bold", fontSize=20, textColor=BLACK, alignment=TA_CENTER, spaceAfter=2,  leading=24, letterSpacing=0.6)
     contact_s   = ParagraphStyle("con",   fontName="Helvetica",      fontSize=9.5, textColor=SUB_COLOR, alignment=TA_CENTER, spaceAfter=0,  leading=12)
-    sec_s       = ParagraphStyle("sec",   fontName="Helvetica-Bold", fontSize=10.5, textColor=BLACK, alignment=TA_LEFT, spaceAfter=2,  spaceBefore=10, leading=13, letterSpacing=1.2)
+    size, lead, gap, before = [(10, 13.5, 2, 10), (10, 12.6, 1.5, 8), (9.6, 11.9, 1.2, 7)][tight]
+    sec_s       = ParagraphStyle("sec",   fontName="Helvetica-Bold", fontSize=10.5, textColor=BLACK, alignment=TA_LEFT, spaceAfter=2,  spaceBefore=before, leading=13, letterSpacing=1.2, keepWithNext=1)
     job_left_s  = ParagraphStyle("jl",    fontName="Helvetica-Bold", fontSize=10.5, textColor=BLACK, alignment=TA_LEFT,  leading=13)
     job_right_s = ParagraphStyle("jr",    fontName="Helvetica",      fontSize=9.5,  textColor=SUB_COLOR, alignment=TA_RIGHT, leading=13)
-    bullet_s    = ParagraphStyle("bul",   fontName="Helvetica",      fontSize=10,   textColor=BLACK, alignment=TA_LEFT, leading=13.5, spaceAfter=2, leftIndent=12, firstLineIndent=-10)
-    skill_s     = ParagraphStyle("sk",    fontName="Helvetica",      fontSize=10,   textColor=BLACK, alignment=TA_LEFT, leading=13.5, spaceAfter=2)
-    proj_s      = ParagraphStyle("pt",    fontName="Helvetica-Bold", fontSize=10.5, textColor=BLACK, alignment=TA_LEFT, spaceAfter=1, spaceBefore=5, leading=13)
+    bullet_s    = ParagraphStyle("bul",   fontName="Helvetica",      fontSize=size,   textColor=BLACK, alignment=TA_LEFT, leading=lead, spaceAfter=gap, leftIndent=12, firstLineIndent=-10)
+    skill_s     = ParagraphStyle("sk",    fontName="Helvetica",      fontSize=size,   textColor=BLACK, alignment=TA_LEFT, leading=lead, spaceAfter=gap)
+    proj_s      = ParagraphStyle("pt",    fontName="Helvetica-Bold", fontSize=10.5, textColor=BLACK, alignment=TA_LEFT, spaceAfter=1, spaceBefore=5, leading=13, keepWithNext=1)
     cert_s      = ParagraphStyle("cert",  fontName="Helvetica",      fontSize=10,   textColor=BLACK, alignment=TA_LEFT, leading=13.5, spaceAfter=2, leftIndent=12, firstLineIndent=-10)
 
     def section_header(title):
         # Left-aligned section title with a thin rule below — cleaner than centered+underlined
         para = Paragraph(title.upper(), sec_s)
         rule = HRFlowable(width="100%", thickness=0.6, color=RULE_COLOR, spaceBefore=0, spaceAfter=4, lineCap="round")
+        rule.keepWithNext = True
         return [para, rule]
 
     def role_header(left_text, right_text):
@@ -1872,8 +2055,8 @@ def make_resume(filename, exp_bullets, skills, proj_list, certs,
     for i, (left, right, rbullets) in enumerate(roles):
         if i:
             story.append(Spacer(1, 5))
-        story.append(role_header(left, right))
-        story.append(Spacer(1, 3))
+        story += [role_header(left, right), Spacer(1, 3)]
+        story[-2].keepWithNext = story[-1].keepWithNext = True
         for b in rbullets:
             story.append(Paragraph(f"•&nbsp;&nbsp;{b}", bullet_s))
 
@@ -1888,8 +2071,8 @@ def make_resume(filename, exp_bullets, skills, proj_list, certs,
             story.append(Paragraph(f"•&nbsp;&nbsp;{b}", bullet_s))
 
     story += section_header("Education")
-    story.append(role_header("M.Sc. Data Analytics  —  National College of Ireland, Dublin", "Feb 2026"))
-    story.append(Spacer(1, 2))
+    story += [role_header("M.Sc. Data Analytics  —  National College of Ireland, Dublin", "Feb 2026"), Spacer(1, 2)]
+    story[-2].keepWithNext = story[-1].keepWithNext = True
     story.append(role_header("B.E. Computer Science  —  SNS College of Technology, Coimbatore, India", "2021"))
 
     # Force Certifications onto page 2 — page 1 ends after Education.
@@ -1900,10 +2083,11 @@ def make_resume(filename, exp_bullets, skills, proj_list, certs,
         story.append(Paragraph(f"•&nbsp;&nbsp;{c}", cert_s))
 
     doc.build(story)
-    # A long page 1 runs over, and the page break then makes a third page: two is the limit.
+    # A long page 1 runs over, and the page break then makes a third page. Less space first; if
+    # that isn't enough, Certifications follow right after Education: two pages are the limit.
     if page_break_before_certs and doc.page > 2:
         return make_resume(filename, exp_bullets, skills, proj_list, certs, roles, exp_header,
-                           page_break_before_certs=False)
+                           page_break_before_certs=tight < 2, tight=tight + 1 if tight < 2 else 0)
 
     # ── Minimum-size guard for portals that reject tiny files ──────────────
     # Some applicant-tracking systems (e.g. IrishJobs.ie via Reperio Talent)
@@ -2028,14 +2212,10 @@ def generate_for_jobs(jobs_to_generate=None, force_regen=False, deadline=None):
                 ai_fallback += 1
                 _note_ai_failure(e)
 
-        # ── Static fallback ────────────────────────────────────────
+        # ── Without AI: his own lines that fit this ad best ────────
         how = "ai" if bullets is not None else "template"
         if bullets is None:
-            rk       = get_role_key(job.get("category", "java"), job.get("title", ""))
-            data     = CONTENT[rk]
-            bullets  = data["bullets"]
-            skills   = data["skills"]
-            projects = data["projects"]
+            bullets, skills, projects = pick_for_the_ad(job)
             if not use_ai:
                 print(f"  ✓  [tmpl] {job['company']} — {job['title']}")
 
