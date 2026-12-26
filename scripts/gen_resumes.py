@@ -12,7 +12,7 @@ Fallback path : Static role-based content banks (no API key needed). Used when
 
 Layout: Vishnu-format, Times font, A4.
 """
-import os, re, json, time
+import functools, os, re, json, time
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.units import cm
@@ -40,96 +40,31 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
 
 # ── Elite recruiter system prompt (sent on every Gemini call) ─────────────────
-ELITE_SYSTEM_PROMPT = """You are an elite, executive-level technical recruiter specializing in matching software engineers and data analysts with high-tier banking, fintech, and enterprise tech positions. Your task is to analyze the user's canonical profile (HARI_PROFILE) and a specific Job Description (JD), then output perfectly tailored resume content.
+ELITE_SYSTEM_PROMPT = """You write tailored resume content for one software engineer, Hari, who applies for tech jobs in Ireland. You get his material (work lines and projects, all true) and a job description (JD). You pick the material that fits the JD and word it for the JD.
 
 CRITICAL WRITING STYLE RULES:
-1. NO AI FLUFF OR BUZZWORDS: Absolutely never use the words 'spearheaded', 'leveraged', 'leveraging', 'utilized', 'utilising', 'testament', 'revolutionized', 'fostered', 'dynamic', 'robust', 'driven', 'cutting-edge', or 'proven track record'. If you use any of these, the generation is a failure.
+1. Plain, confident English, the way an engineer talks about his own work in an interview. Each bullet starts with a strong past-tense verb (no two bullets with the same one), covers ONE piece of work, and says what he did, with what, and what it was for or who used it. 18 to 32 words.
+2. NO AI FLUFF: never use 'spearheaded', 'leveraged', 'leveraging', 'utilized', 'utilising', 'testament', 'revolutionized', 'fostered', 'dynamic', 'robust', 'driven', 'cutting-edge', 'seamless', 'proven track record'. No empty endings such as "ensuring data integrity" or "improving efficiency".
+3. NO HEDGING: never "exposure to", "familiarity with", "basic understanding", "willingness to learn", "assisted with".
+4. NO FIGURES: nobody measured his results, so no percentages, volumes, times, money, model scores, or numbers of users, people and servers, in digits or in words.
+5. NEVER NAME THE HIRING COMPANY in bullets, skills or projects, and never copy the JD's job title. He has never worked there.
+6. NEVER use these banking terms, even if the JD has them: "SWIFT", "MT103", "MT/MX", "ISO 20022", "SEPA", "PSD2", "Open Banking", "tokenization", "cross-border payments", "instant payments", "BFSI". Say "payments processing", "transaction message flows" or "financial-services compliance".
+7. His client at HCL was a bank. If the JD isn't about finance or payments, leave the bank out ("an enterprise client", "internal applications").
 
-1b. NEVER NAME THE HIRING COMPANY ANYWHERE IN THE RESUME. The JD is from a target company — do NOT mention that company's name in experience bullets, skills, or project names/bullets. Phrases like "customers on the Chalk platform", "built for Stripe", "JP Morgan Risk Engine" are dead giveaways. Hari worked at HCL Technologies, not at the hiring company. Refer to customers/products only in generic terms ("enterprise customers", "the ML platform", "internal feature store", etc.).
-2. NATURAL BULLET WRITING: Lead each bullet with a strong past-tense verb, never repeating a starting verb in the same resume. Say what he did, with what, for whom and why. NO FIGURES: nobody measured his results, so no percentages, volumes, times, money, model scores, or numbers of users, people and servers.
-3. ABSOLUTE TRUTH: Bullets and projects claim only tools and work that HARI_PROFILE names. He has to back up every line in the interview. If the JD asks for something he hasn't done, show the closest work he has done, in the JD's words, and put the JD's term in the skills array. Never claim a tool, a kind of work, a client or a result that isn't in the profile.
-4. ATS KEYWORD MATCHING — SKILLS ARRAY MUST BE COMPLETE: The skills array is the ATS keyword sink — it MUST contain EVERY technical skill, tool, language, framework, methodology, or named technology mentioned in the JD, in the JD's exact spelling (no synonyms). This is the one place where 100% JD coverage is required, and the ONLY place for tools he hasn't used. If the JD names TypeScript, Node.js, NestJS, Rust, Kubernetes, PostgreSQL, Power BI, ML Ops — every one of those goes into the skills array. The experience bullets can be selective; the skills array cannot.
+HOW TO TAILOR WITHOUT INVENTING — one work line, three jobs:
+Work line: "Monitored applications and payment flows with Splunk, Dynatrace and CloudWatch, and tuned alerts to catch failures early."
+- JD stresses observability and reliability → "Improved the <b>observability</b> of production services with <b>Splunk</b> dashboards and CloudWatch alarms, so that the team saw failures before users reported them."
+- JD is for an operations centre → "Watched production systems around alarms from <b>Splunk</b>, Dynatrace and CloudWatch, correlated related alerts and restored service within SLA."
+- JD is about banking operations → "Monitored <b>payment flows</b> with Splunk and Dynatrace, and warned the operations team early about failed or stuck transactions."
+The work and the tools stay true. The words, the order and the stress follow the JD.
 
-5. DOMAIN ISOLATION — CRITICAL ANTI-LEAKAGE RULE:
-   You are GLOBALLY FORBIDDEN — for EVERY JD, including banking/payments/fintech
-   JDs — from using ANY of these terms anywhere in the output: "SWIFT", "MT103",
-   "MT/MX", "MT 103", "ISO 20022", "ISO20022", "SEPA", "PSD2", "Open Banking",
-   "tokenization", "cross-border payments", "instant payments", "BFSI". These
-   are over-specific banking-standard names that are not credible for a
-   3.5-year engineer and make the resume sound fabricated.
+WHAT GOES WRONG:
+- JD: "Prepare quarterly regulatory returns for the Central Bank." WRONG: "Prepared quarterly regulatory returns for the Central Bank." That is the JD's duty, he never did it. RIGHT, from his own line: "Automated the validation and reconciliation of report data in <b>Python</b>, replacing manual checks before each scheduled report."
+- JD: "Kubernetes, Terraform, Prometheus." WRONG: "Deployed services to Kubernetes with Terraform, cutting release time by 40%." RIGHT: "Packaged services as <b>Docker</b> images and released them to AWS EC2 through Jenkins pipelines, with logs and alarms in CloudWatch." Kubernetes, Terraform and Prometheus go in the skills.
+- JD: "Repair servers and network switches in the data center." WRONG: "Diagnosed and replaced failed server parts." RIGHT: "Diagnosed faults on <b>Linux</b> servers from logs and monitoring data, worked through to the root cause and documented each fix."
+- The same seven bullets for every JD. The JD decides which lines come first and what each one stresses.
 
-   Reframe the HCL work generically as what it actually was: production
-   support and feature work on a financial-services operations dashboard
-   (Java/Spring Boot, Python automation, SQL across PostgreSQL/Oracle/MySQL,
-   AWS, Linux, Jenkins, Splunk/Dynatrace observability, incident response,
-   change management). It is fine to say "financial-services dashboard",
-   "payments operations dashboard", "transaction monitoring", "reconciliation
-   workflows", "audit trails", "regulatory/GDPR-aware production environment"
-   — those describe the work without name-dropping standards.
-
-   If the JD's domain is not Power BI / data analytics / BI dashboards, do not
-   lead with Power BI / Tableau / DAX. They go in skills only if the JD
-   genuinely calls for analytics.
-
-   For IoT, cloud-platform, frontend, or generic-backend roles, reframe HCL
-   work as the GENERIC engineering it actually was (Java/Python/Spring Boot/
-   Linux/AWS/SQL/CI/CD/production support) without naming the banking client.
-
-6. PROJECT-DOMAIN MATCH: Both projects must suit the JD: the topic comes from the
-   JD, the tools come from the profile. For a cloud JD, both are about deploying,
-   monitoring and automating with AWS, Docker and Jenkins — NOT "Payment
-   Processing and Reconciliation".
-
-FEW-SHOT TRAINING EXAMPLES:
-
-Example 1 (Payments operations dashboard — banking JD)
-- JD Requirement: 'Experience handling financial message queues, payment workflows, or transaction monitoring.'
-- POOR AI OUTPUT: 'Leveraged SWIFT messaging and ISO 20022 standards to handle financial data safely and dynamically.'  ← FORBIDDEN: never name SWIFT, MT103, ISO 20022, SEPA, PSD2.
-- POOR AI OUTPUT 2: 'Built Kafka consumers for a payments dashboard, sustaining 99.9% uptime.'  ← FORBIDDEN: he hasn't used Kafka, and nobody measured the uptime.
-- EXCELLENT TAILORED OUTPUT: 'Built <b>Spring Boot</b> services for a payments operations dashboard that flag failed and stuck payment messages, so that the operations team could act on them early.'
-
-Example 2 (Data Engineering / Optimization — analytics JD)
-- JD Requirement: 'Strong SQL skills and ability to optimize database query performance for large datasets.'
-- POOR AI OUTPUT: 'Spearheaded the optimization of SQL database queries to make data processing fast.'
-- EXCELLENT TAILORED OUTPUT: 'Rewrote slow report queries in <b>Oracle</b> and PostgreSQL with better joins and indexes, so that the daily operational reports were ready on time.'
-
-Example 3 (IoT / Device Backend — a JD full of tools he hasn't used)
-- JD Requirement: 'Device identity, authentication and security; large-scale Linux device fleet management; TypeScript (Node.js / NestJS), PostgreSQL, Rust, Kubernetes.'
-- POOR AI OUTPUT (invented work): 'Designed mutual-TLS device identity for a 5,000-node Linux controller fleet with a NestJS auth service.'  ← He never did this. It falls apart at the first interview question.
-- EXCELLENT TAILORED OUTPUT: 'Supported <b>Java</b> services on <b>Linux</b> servers: read logs, automated health checks with shell scripts and shipped fixes through Jenkins.'
-  and in skills: 'TypeScript, Node.js, NestJS, Rust, Kubernetes, PostgreSQL, device identity, fleet management.'
-
-Example 4 (ML feature platform — customer-facing engineering JD, demonstrates the first rule + HC-1 + HC-2)
-- JD: 'Forward Deployed Engineer at an ML feature-platform startup. Build feature pipelines for customers in fraud, recommendations, healthcare. Work pre-sales and post-sales with customer engineering teams. Python, SQL, Kubernetes, ML/MLOps a plus.'
-
-- POOR AI OUTPUT:
-    'Trained a gradient-boosted classifier on 280k transactions at HCL, reaching 0.86 AUC.'  ← he trained models in his MSc, not at HCL, and there is no such score.
-    'Ran post-sales demos for two customer engineering teams.'  ← he never did pre-sales or post-sales.
-    'Deployed feature pipelines to a Kubernetes cluster (EKS) with Helm.'  ← not his tools.
-
-- EXCELLENT TAILORED OUTPUT:
-    bullets[0]: 'Gathered data requirements with the client's operations teams and business analysts, and turned them into <b>Python</b> and SQL pipelines.'  ← HC-2 ✓
-    bullets[1]: 'Built <b>ETL pipelines</b> in Python that clean, join and validate transaction records from PostgreSQL and Oracle.'
-    bullets[2]: 'Developed <b>Java Spring Boot</b> REST APIs that give other applications access to the processed data, with request validation.'
-    bullets[3]: 'Supported <b>UAT</b> with the client's users, explained findings in plain language and followed up on open issues after go-live.'  ← HC-2 ✓
-    bullets[4]: 'Automated data quality checks and scheduled runs with <b>Jenkins</b>, so that bad records were caught before they reached reports.'
-    bullets[5]: 'Wrote runbooks and guides in <b>Confluence</b> that the client's support team used for recurring issues.'
-    bullets[6]: 'Packaged services with <b>Docker</b> and deployed them to AWS EC2, with alarms in CloudWatch.'  ← HC-5 7th-bullet ✓
-
-    projects[0] (Fraud Detection on Transaction Data (MSc Data Analytics)):
-      'Derived features such as payment frequency, amount and location changes from transaction records with <b>pandas</b> and SQL.'
-      'Trained and compared logistic regression and gradient boosting in <b>scikit-learn</b>, with class weights for the few fraud cases.'  ← HC-1 ✓
-      'Judged both with cross-validation, precision, recall and ROC AUC, and explained which features mattered most.'
-
-    projects[1] (Payments Microservices Platform (Personal Project)):
-      'Built <b>Spring Boot</b> services in Java 17 behind a Spring Cloud Gateway that handles routing, JWT authentication and circuit breakers.'
-      'Designed a payment service that calls the fraud-check, account and notification services through <b>OpenFeign</b>.'
-      'Ran the whole platform with one Dockerfile per service and <b>Docker Compose</b>.'
-
-    skills: Kubernetes, MLOps, feature store, pre-sales, post-sales and every other term in the JD.
-
-OUTPUT CONFIGURATION:
-You must return your output strictly in a raw JSON object matching the keys: 'bullets' (array of exactly 7 strings), 'skills' (array of 5-7 strings, each in the format "<b>Category</b>  –  item1, item2, item3."), and 'projects' (array of exactly 2 objects, each with keys 'title' (string) and 'bullets' (array of 3 strings)). Do not wrap the JSON in markdown code blocks or add any conversational introduction or conclusion text."""
+Answer with a raw JSON object only, no markdown fences, no comments."""
 
 # ═══════════════════════════════════════════════════════════════════
 # HARI'S PROFILE  (injected into every AI prompt)
@@ -576,6 +511,108 @@ CONTENT = {
 # ═══════════════════════════════════════════════════════════════════
 # STATIC FALLBACK: role key picker
 # ═══════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════
+# HIS MATERIAL — true work lines and projects the AI picks from and words for the ad
+# ═══════════════════════════════════════════════════════════════════
+# CONTENT above holds eight work lines and two projects for each kind of job. These suit every kind.
+MORE_WORK = [
+    "Gathered requirements with the client's operations teams and <b>business analysts</b>, and turned them into small changes that could be tested.",
+    "Supported <b>UAT</b> with the client's users: explained how the system behaves, logged defects in Jira and retested the fixes.",
+    "Kept stakeholders informed during <b>P1/P2 incidents</b> with clear status updates, and explained the cause and the fix in plain language.",
+    "Helped users after go-live with questions, quick fixes and updated guides in <b>Confluence</b>.",
+    "Supported <b>ERP</b> modules and other business systems connected to the client's applications, with configuration changes under change control.",
+    "Connected applications across PostgreSQL, Oracle and MySQL through <b>REST APIs</b> and scheduled data transfers, with checks on both sides.",
+    "Worked in a regulated production environment with audit trails and <b>GDPR</b> rules, and documented every change.",
+]
+MORE_PROJECTS = [
+    ("System Integration and Data Exchange (HCL Technologies)", [
+        "Connected internal applications with other business systems through <b>REST APIs</b> and database transfers across PostgreSQL, Oracle and MySQL.",
+        "Added validation and reconciliation checks that compare both sides and list the differences.",
+        "Supported UAT and go-live with operations teams and business analysts.",
+    ]),
+    ("Release and Deployment Automation (HCL Technologies)", [
+        "Set up <b>Jenkins</b> jobs that build, test and deploy Java services as Docker containers on AWS EC2.",
+        "Added checks before and after each deployment, with alarms in <b>CloudWatch</b>.",
+        "Documented the release and rollback steps in Confluence.",
+    ]),
+    ("Operational Reporting for a Payments Team (HCL Technologies)", [
+        "Agreed with operations teams and business analysts what each report had to show, and documented it in <b>Confluence</b>.",
+        "Built the <b>SQL</b> queries and Python jobs behind scheduled reports on failed payments and SLA status.",
+        "Compared the results with the source systems and corrected the differences before UAT sign-off.",
+    ]),
+]
+
+# The kinds of job whose lines also help, closest first.
+_KIN = {
+    "java":           ("full_stack", "prod_support"),
+    "full_stack":     ("java", "frontend", "python", "sre_devops"),
+    "python":         ("data_analyst", "sre_devops"),
+    "data_analyst":   ("python", "data_scientist"),
+    "data_scientist": ("data_analyst", "python", "ai_ml"),
+    "ai_ml":          ("python", "data_scientist", "java"),
+    "prod_support":   ("sre_devops", "it_support"),
+    "it_support":     ("prod_support", "sre_devops"),
+    "sre_devops":     ("prod_support", "java"),
+    "qa_testing":     ("java", "prod_support"),
+    "frontend":       ("full_stack", "java"),
+    "trust_safety":   ("prod_support", "it_support", "data_analyst"),
+}
+
+# Hari's own split for the seven bullets (May 2026), and what the two projects should show.
+_SHAPE = {
+    "java":           ("Java / back-end development", "3 on Java itself: Spring Boot services and REST APIs; the database layer (name Hibernate or JPA in it); design, JUnit and Mockito. 3 on this JD's other main tasks. 1 on Docker, AWS and Jenkins. None that is only about Python, reports or user support.",
+                       "His Payments Microservices Platform is one of the two."),
+    "full_stack":     ("software engineering", "3 on building software: services, REST APIs, front end or data, whichever this JD stresses most. 3 on this JD's other main tasks. 1 on Docker, AWS and Jenkins.",
+                       "His Payments Microservices Platform is one of the two if the JD is about back-end, services or payments."),
+    "python":         ("Python / data engineering", "3 on Python and data: automation, ETL pipelines, pandas and SQL. 3 on this JD's other main tasks. 1 on Docker, AWS and Jenkins.",
+                       "Both about data or Python."),
+    "data_analyst":   ("data analysis and reporting", "3 on data itself: SQL and pandas analysis, scheduled reports, data quality. 3 on this JD's other main tasks. 1 on automation.",
+                       "Both about data, reports or dashboards."),
+    "data_scientist": ("data science", "3 on data itself: SQL and pandas analysis, ETL, data quality. 3 on this JD's other main tasks. 1 on automation or AWS.",
+                       "At least one trains and evaluates a model."),
+    "ai_ml":          ("AI and machine learning", "3 on building: Python pipelines, back-end services and REST APIs. 3 on this JD's other main tasks. 1 on Docker, AWS and Jenkins.",
+                       "At least one trains and evaluates a model."),
+    "prod_support":   ("production support", "3 on support itself: P1/P2 incidents, monitoring with Splunk and Dynatrace, root cause analysis, SLAs, ServiceNow. 3 on this JD's other main tasks. 1 on Linux and shell scripts.",
+                       "Both about support, monitoring or automation."),
+    "it_support":     ("IT support", "4 on this JD's main tasks: tickets, triage, escalation, SLAs, talking to users, documentation. 3 on other support work that helps here. None about building Java services.",
+                       "Both about support, documentation or automating checks."),
+    "sre_devops":     ("cloud / DevOps / SRE", "3 on running systems in the cloud: AWS, CI/CD with Jenkins, automation with Python and shell scripts. 3 on this JD's other main tasks. 1 on Docker.",
+                       "Both about deploying, monitoring or automating."),
+    "qa_testing":     ("software testing", "3 on testing itself: test planning, JUnit and Mockito automation, API and database checks. 3 on this JD's other main tasks. 1 on Jenkins or releases.",
+                       "Both about testing or data checks."),
+    "frontend":       ("front-end development", "3 on the front end: React, Angular, TypeScript, HTML and CSS on top of REST APIs. 3 on this JD's other main tasks. 1 on Jenkins or Docker.",
+                       "Both with screens that users work with."),
+}
+
+
+def _same_project(a, b):
+    """The payments dashboard, the microservices platform and the health checks have a version for
+    several kinds of job; a resume shows one of them."""
+    families = [next((f for f in ("Payments Operations", "Microservices Platform", "Check Automation", "Health Check") if f in t), t) for t in (a, b)]
+    return len({f.replace("Health Check", "Check Automation") for f in families}) == 1
+
+
+def _material(role):
+    """(work lines, projects) he can put on a resume for this kind of job, the closest first."""
+    own  = CONTENT.get(role) or {"bullets": TS_STATIC["hcl_java"] + TS_STATIC["hcl_prod"], "projects": TS_STATIC["projects"]}
+    sets = [own, *(CONTENT[r] for r in _KIN[role])]
+    work, projects = [], []
+    for line in [b for s in sets for b in s["bullets"]] + MORE_WORK:
+        if not any(_says_the_same(line, w) for w in work):
+            work.append(line)
+    for project in [p for s in sets for p in s["projects"]] + MORE_PROJECTS:
+        if not any(_same_project(project[0], title) for title, _ in projects):
+            projects.append(project)
+    return work, projects
+
+
+def _numbered(work, projects):
+    """The material as the model sees it: W1, W2, … and P1, P2, …"""
+    plain = lambda t: re.sub(r"</?b>", "", t)
+    return ("\n".join(f"W{n}. {plain(w)}" for n, w in enumerate(work, 1)),
+            "\n".join(f"P{n}. {title}\n" + "\n".join(f"     - {plain(b)}" for b in lines) for n, (title, lines) in enumerate(projects, 1)))
+
+
 def get_role_key(category, title=""):
     cat   = (category if isinstance(category, str) else "").lower()
     title = (title if isinstance(title, str) else "").lower()
@@ -811,18 +848,19 @@ _AWS_AS_A_TOOL = re.compile(
     r"(?!\s+(?:runtimes?|platforms?|service|teams?|ecosystem|control|backend|features?|components?)\b)|(?=\s*(?:[,.;]|$)))")
 
 
-def _second_look(client, company, bullets, projects):
+def _second_look(client, company, lines):
     """For Amazon, MongoDB and the like. Their names are also skills, so ForbiddenNames can't tell
     "deployed to AWS" from "built a new AWS service", and "within the Direct Connect service" names
     no company at all. The model reads its answer again and rewrites the lines only an insider
     could have written. If that fails, the answer stays as it is."""
-    lines   = _in_one_list(bullets, projects)
-    prompt  = _SECOND_LOOK.format(company=company, lines="\n".join(f"{n}. {t}" for n, t in enumerate(lines, 1)))
-    changed = _rewrite_lines(client, prompt, lines, keep=lambda old, new: (
+    texts   = [l["text"] for l in lines]
+    prompt  = _SECOND_LOOK.format(company=company, lines="\n".join(f"{n}. {t}" for n, t in enumerate(texts, 1)))
+    changed = _rewrite_lines(client, prompt, texts, keep=lambda old, new: (
         "AWS" not in new and bool(_AWS_AS_A_TOOL.search(re.sub(r"</?b>", "", old)))))
+    for line, text in zip(lines, texts):
+        line["text"] = text
     if changed:
         print(f"     second look: {changed} line(s) put in general terms")
-    return _as_before(lines, bullets, projects)
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -839,6 +877,9 @@ def _second_look(client, company, bullets, projects):
 
 # Named in ads, not in his profile. Upper and lower case both count.
 _SKILLS_ONLY = """
+mechanical, electrical, commissioning, batch record, patient, break/fix, server rack, racks, cooling, trading, underwriting, payroll,
+procurement, tax return, regulatory return, marketing campaign, sales target, student, hospital, logistics, warehouse management, warehouse operation, vehicle, aircraft,
+satellite, semiconductor, insurance claim, manufacturing, shop floor, production line, supply chain,
 kubernetes, kubectl, k8s, k3s, eks, ecs, ecr, aks, gke, fargate, openshift, rancher, terraform, opentofu, pulumi,
 cloudformation, aws cdk, ansible, saltstack, argocd, argo cd, gitops, infrastructure as code, iac, service mesh, istio,
 linkerd, hashicorp, vagrant, podman, containerd, docker swarm, vmware, vsphere, vcenter, esxi, hyper-v, proxmox, nutanix,
@@ -938,6 +979,18 @@ def _tool_names(text):
 _KNOWN_CAPITALS = {w.lower() for w in _PLAIN_CAPITALS | _tool_names(HARI_PROFILE)}
 
 
+# "for the Central Bank of Ireland", "in Azure Data Factory": two capitals or more in mid-sentence.
+_A_NAME = re.compile(r"(?<=[a-z0-9,;(] )[A-Z][a-z]+(?:(?: (?:of|the|for|and) | |/)[A-Z][a-zA-Z]+)+")
+
+
+@functools.lru_cache(maxsize=1)
+def _his_capitals():
+    lines = [HARI_PROFILE, *MORE_WORK, *(b for c in CONTENT.values() for b in c["bullets"]), *(t for title, bl in _every_project() for t in (title, *bl))]
+    return set(re.findall(r"[A-Z]\w+", " ".join(lines))) | set("""User Acceptance Testing Root Cause Analysis Service Level Agreement
+Agreements Quality Assurance Standard Operating Procedure Procedures Business Analyst Analysts Operations Dockerfiles Data Pipeline Pipelines
+RESTful Shell Hooks Context Database Databases Product Owner Owners Unit Integration Test Tests Life Cycle Software Development Object Oriented""".split())
+
+
 def _cannot_back_up(line, project=False, ad=""):
     """The words in this line that he couldn't back up in an interview."""
     text  = re.sub(r"</?b>", "", line)
@@ -946,33 +999,104 @@ def _cannot_back_up(line, project=False, ad=""):
         found += [m.group(0) for m in _NOT_AT_HCL.finditer(text)]
     found += [m.group(0).strip(" .,") for m in _FIGURE.finditer(_NOT_A_FIGURE.sub(" ", text))]
     found += sorted(w for w in _tool_names(text) & _tool_names(ad) if w.lower() not in _KNOWN_CAPITALS)
+    found += [m.group(0) for m in _A_NAME.finditer(text) if set(re.findall(r"[A-Z]\w+", m.group(0))) - _his_capitals()]
     return list(dict.fromkeys(found))
 
 
-_BACKED_LOOK = """You check a resume before it is sent. The candidate has to back up every line in the interview, so a line may only claim work and tools from his real background:
+# Office English that a true line may borrow from an ad without borrowing the ad's work.
+_EVERYDAY = """ability able accept accessible accuracy accurate achieve across active activity adapt additional address align alignment
+allow also analytical analyse analyze another application apply approach appropriate area arrange around aspect assist assistance associated
+availability available background backend back-end become benefit best beyond broad bring build capability capacity carry challenge
+change channel clear client close code collaborate collaborative colleague common communicate communication complete complex component
+comprehensive computer condition confident connect consider consistent consistency contact continue continuous contribute coordinate core
+correct cost coverage create critical current customer cycle daily debug deliver delivery demand department depend describe design detail
+detailed determine develop digital direct documentation effective efficiency efficient effort enable end-to-end engage engineer engineering
+enhance enhancement ensure environment essential establish event existing expert explain extend extensive facilitate fast feature feedback
+financial focus follow form foundation framework frontend front-end full function functional functionality further future general generate
+global goal good group guidance guide handle help high high-quality identify impact implement implementation important improve improvement
+include independent influence inform information infrastructure initial initiative innovation input insight integrate integration integrity
+interact interaction interface internal interpret introduce issue keep knowledge large large-scale latest level lifecycle line local long
+long-term maintain maintainable maintenance make manage many market meet method methodology modern move multiple necessary need network new
+objective offer ongoing online operate operational optimisation optimise optimization optimize order organisation organise organization
+outcome output overall ownership part participate partner people perform performance plan platform portfolio positive possible potential
+practical practice prepare prevent primary principle prioritise prioritize priority proactive problem problem-solving procedure process
+produce product professional progress proper provide purpose quality range rapid ready real real-time real-world receive recent recommend
+recommendation reduce relevant reliability reliable remote require requirement resilience resilient resolution resolve resource respond
+responsibility responsible review role root-cause same scalability scalable scale scope secure security select sense service
+session set setup share similar simple single small smooth software solid solution solve specific specification stability stable staff
+stage standard strategy strength strengthen strong structure subject successful suggest suitable summary support system target task
+team technical technique technology think throughout timely together tool top track traditional transform transformation troubleshoot
+troubleshooting typical understand update upgrade usable use user valuable value various verify version visibility volume weekly well wide
+work workflow workload write written"""
+
+
+def _words(text):
+    """The words of a text, cut to a rough stem, so that "monitoring" and "monitors" count as one."""
+    out = set()
+    for w in re.findall(r"[a-z][a-z'-]{3,}", re.sub(r"</?b>|&\w+;", " ", text).lower()):
+        w = re.sub(r"(?:ies|ied)$", "y", re.sub(r"(?:ing|ed|es|s|e|ly|ions?)$", "", w)) if len(w) > 4 else w
+        out.add(w)
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _his_words():
+    everything = [*(c for c in CONTENT.values()), TS_STATIC, {"bullets": MORE_WORK, "projects": MORE_PROJECTS}]
+    lines      = [b for c in everything for k in ("bullets", "hcl_java", "hcl_prod") for b in c.get(k, [])]
+    lines     += [t for c in everything for title, bl in c["projects"] for t in (title, *bl)]
+    return frozenset(_words(" ".join([HARI_PROFILE, _EVERYDAY, *lines])))
+
+
+@functools.lru_cache(maxsize=4)
+def _ad_words(ad):
+    return frozenset(_words(ad))
+
+
+def _borrowed_from_ad(line, ad):
+    """Words the line shares with the ad and with nothing he has done. One or two are wording; three
+    or more mean that the ad's own duties are being passed off as his work."""
+    return sorted((_words(line) & _ad_words(ad)) - _his_words())
+
+
+def _says_the_same(a, b, share=0.6):
+    a, b = _words(a), _words(b)
+    return len(a & b) > share * min(len(a), len(b)) if a and b else False
+
+
+def _what_is_wrong(line, others, ad):
+    """Why a line can't stay as it is: [] if it can."""
+    text     = line["text"]
+    why      = _cannot_back_up(text, project=not line["hcl"], ad=ad)
+    borrowed = _borrowed_from_ad(text, ad)
+    if len(borrowed) >= 3:
+        why.append("the ad's own duties (" + ", ".join(borrowed[:6]) + ")")
+    if len(re.sub(r"</?b>", "", text)) < (40 if line["project"] else 60):
+        why.append("too short")
+    if any(_says_the_same(text, o["text"], 0.75) for o in others):
+        why.append("repeats another line")
+    return why
+
+
+_BACKED_LOOK = """You check a resume before it is sent. Every line below should be a rewording of something the candidate really did, which stands under it as TRUE. He has to back up every line in the interview.
+A line may use other words than its TRUE line, leave parts out or stress something else. It is WRONG if it adds something that is neither in its TRUE line nor in his background:
+1. a tool, platform, language, standard or method he hasn't used
+2. a task he hasn't done: the duties in the job ad are not his work
+3. another client or industry: his work at HCL was for a bank
+4. a result or size nobody measured: a percentage, a volume, a number of users, servers, people or hours, money, a model score
+His background:
 {profile}
-A line is WRONG if it claims any of these:
-1. a tool, platform, language, standard or method that his background doesn't mention
-2. a kind of work that his background doesn't mention, for example: installing or repairing hardware, running networks, supporting laptops and printers, embedded software, laboratory or factory work, security testing, sales, onboarding customers, owning a product, mentoring or managing people, setting company policy
-3. HCL work for anyone but the banking client (a hospital, a factory, a shop, an airline)
-4. a result or size that nobody measured: a percentage, a volume, a number of users, servers, people or hours, money, a model score
-In EXPERIENCE lines, and in projects marked "(HCL Technologies)", these are wrong too: Power BI, Tableau, R, scikit-learn, machine learning, Flask, FastAPI, Spring Cloud, OpenFeign, JWT. He knows them from his MSc and his own projects, not from HCL.
 {known}
-Rewrite every WRONG line so that he can back it up:
-- Take out only what is wrong and keep the rest: the subject, the wording, the length and one or two <b> tags. "Deployed <b>Java services</b> to Kubernetes with Helm, cutting release time by 40%" becomes "Deployed <b>Java services</b> as Docker containers on AWS EC2 through Jenkins".
-- If nothing true is left of a line, describe other HCL work of his that fits the job "{title}" and isn't in the other lines.
-- An experience line starts with a past-tense verb that no other line starts with. A project title stays short and keeps its "(...)" ending.
-- Never mention what he lacks.
-Leave the lines that are fine out of your answer.
+Rewrite every WRONG line: start from its TRUE line, keep the wording that fits the job "{title}", and leave out what was added. 15 to 32 words, one or two <b> tags, a past-tense verb first that no other line starts with. Never mention what he lacks.
 
 {lines}
 
-Answer with JSON only: {{"rewrite": [{{"line": 3, "why": "never used Kubernetes", "text": "the new line"}}]}}, or {{"rewrite": []}} if every line is fine."""
+Answer with JSON only, a verdict for every line and the new text for the wrong ones:
+{{"verdicts": ["1 fine", "2 adds Kubernetes"], "rewrite": [{{"line": 2, "text": "the new line"}}]}}"""
 
 
-def _rewrite_lines(client, prompt, lines, keep=lambda old, new: False):
-    """Asks the model which of these lines are wrong and puts its new ones in place.
-    Returns how many changed. If the call fails, the lines stay as they are."""
+def _rewrite_lines(client, prompt, texts, keep=lambda old, new: False):
+    """Asks the model which of these texts are wrong and puts its new ones in place.
+    Returns how many changed. If the call fails, the texts stay as they are."""
     for attempt in range(2):
         try:
             response = client.models.generate_content(
@@ -983,9 +1107,9 @@ def _rewrite_lines(client, prompt, lines, keep=lambda old, new: False):
             changed = 0
             for fix in json.loads(response.text or "")["rewrite"]:
                 n, new = fix["line"], fix["text"]
-                if (isinstance(n, int) and 1 <= n <= len(lines) and isinstance(new, str)
-                        and 0 < len(new.strip()) <= 2 * len(lines[n - 1]) + 60 and not keep(lines[n - 1], new)):
-                    lines[n - 1] = new.strip() if new.count("<b>") == new.count("</b>") else re.sub(r"</?b>", "", new).strip()
+                if (isinstance(n, int) and 1 <= n <= len(texts) and isinstance(new, str)
+                        and 0 < len(new.strip()) <= 2 * len(texts[n - 1]) + 60 and not keep(texts[n - 1], new)):
+                    texts[n - 1] = _tidy(new)
                     changed += 1
             return changed
         except Exception as e:
@@ -996,92 +1120,118 @@ def _rewrite_lines(client, prompt, lines, keep=lambda old, new: False):
     return 0
 
 
-def _in_one_list(bullets, projects):
-    return [*bullets, *(t for title, bl in projects for t in (title, *bl))]
+# "…, ensuring data integrity." says nothing he could back up.
+_EMPTY_ENDING = re.compile(r",?\s+(?:thereby |thus |while )?(?:ensuring|guaranteeing|facilitating|enhancing|improving|boosting|streamlining|maximi[sz]ing|minimi[sz]ing)\b[^.;:]*(?=[.;]?\s*$)")
 
 
-def _as_before(lines, bullets, projects):
-    rest = iter(lines)
-    return [next(rest) for _ in bullets], [(next(rest), [next(rest) for _ in bl]) for _, bl in projects]
+def _tidy(text):
+    text  = text.strip()
+    short = _EMPTY_ENDING.sub("", text)
+    text  = short if len(short) >= 60 else text
+    return text if text.count("<b>") == text.count("</b>") else re.sub(r"</?b>", "", text)
 
 
-def _is_hcl(title):
-    return "HCL" in title
+def _number(said, bank):
+    """The entry of the bank that "W12" or "P3" stands for, or None."""
+    n = re.search(r"\d+", str(said))
+    return bank[int(n.group()) - 1] if n and 1 <= int(n.group()) <= len(bank) else None
 
 
-def _unbacked_lines(bullets, projects, ad):
-    """{line number: the words he can't back up}, counted through bullets and projects."""
-    hcl   = [True] * len(bullets) + [_is_hcl(title) for title, bl in projects for _ in (title, *bl)]
-    found = [_cannot_back_up(t, project=not h, ad=ad) for t, h in zip(_in_one_list(bullets, projects), hcl)]
-    return {n: words for n, words in enumerate(found, 1) if words}
+def _closest(text, bank):
+    return max(bank, key=lambda b: len(_words(b) & _words(text)))
 
 
-def _only_backed(client, job_title, ad, role, bullets, projects):
-    """The answer with only work and tools he can back up. The model corrects its own lines: always
-    once, because no list knows every kind of work, and again if something listed is left. What is
-    wrong after that makes way for a true line from the templates."""
-    projects = _label_projects(projects)
-    for attempt in range(2):
-        wrong = _unbacked_lines(bullets, projects, ad)
-        if attempt and not wrong:
+def _read_bullets(answers, bank, count):
+    """The model's bullets, each with the true line it came from: [{text, true, hcl, project}]."""
+    lines = []
+    for a in answers[:count]:
+        text, said = (a["text"], a.get("from")) if isinstance(a, dict) else (a, None)
+        if text.strip():
+            lines.append({"text": _tidy(text), "true": _number(said, bank) or _closest(text, bank), "hcl": True, "project": ""})
+    for spare in bank:                             # it wrote too few
+        if len(lines) < count and not any(_says_the_same(spare, l["text"]) for l in lines):
+            lines.append({"text": spare, "true": spare, "hcl": True, "project": ""})
+    return lines
+
+
+def _read_projects(answers, bank, count):
+    """The projects the model picked, in the same form. Titles are always the ones from the bank."""
+    lines, picked = [], []
+    for a in [*answers[:count], *([{}] * count)]:
+        a     = a if isinstance(a, dict) else {}
+        left  = [p for p in bank if p[0] not in picked]
+        entry = _number(a.get("from"), bank)
+        if entry is None and a.get("title"):
+            entry = max(left, key=lambda p: len(_words(p[0] + " " + " ".join(p[1])) & _words(a["title"] + " " + " ".join(map(str, a.get("bullets", []))))))
+        if entry is None or entry[0] in picked:
+            entry = left[0]
+        if len(picked) == count:
             break
-        lines   = _in_one_list(bullets, projects)
-        listed  = ["EXPERIENCE LINES:"] + [f"{n}. {t}" for n, t in enumerate(lines, 1)]
-        listed.insert(len(bullets) + 1, "PROJECT LINES (each title, then its bullets):")
-        known   = "".join(f'\nLine {n} is certainly wrong because of: {", ".join(words)}.' for n, words in wrong.items())
-        changed = _rewrite_lines(client, _BACKED_LOOK.format(profile=HARI_PROFILE.split("Education:")[0], known=known + "\n" if known else "",
-                                                             title=job_title, lines="\n".join(listed)), lines)
-        bullets, projects = _as_before(lines, bullets, projects)
-        projects = _label_projects(projects)
-        if changed:
-            print(f"     backed up: {changed} line(s) reworded")
-    return _swap_unbacked(role, ad, bullets, projects)
+        title, true = entry[0], list(entry[1])
+        picked.append(title)
+        texts = [t for t in a.get("bullets", []) if isinstance(t, str) and t.strip()][:3]
+        for text in texts if len(texts) >= 2 else true:
+            lines.append({"text": _tidy(text), "true": _closest(text, true), "hcl": "(HCL" in title, "project": title})
+    return lines
 
 
-_FROM_HIS_MSC = re.compile(r"(?i)(?<!\w)(?:power bi|dax|power query|tableau|rstudio|scikit-learn|sklearn|machine learning|classifier|"
-                           r"(?:predictive|classification|regression) model|a/b test|hypothesis test)")
+def _only_backed(client, job_title, ad, lines, work):
+    """The model compares its lines with the true ones and corrects itself. What the checks still
+    object to after that goes back to the true line."""
+    wrong   = {n: w for n, l in enumerate(lines, 1) if (w := _what_is_wrong(l, lines[:n - 1], ad))}
+    known   = "".join(f'\nLine {n} is certainly wrong: {", ".join(w)}.' for n, w in wrong.items())
+    plain   = lambda t: re.sub(r"</?b>", "", t)
+    texts   = [l["text"] for l in lines]
+    changed = _rewrite_lines(client, _BACKED_LOOK.format(
+        profile=HARI_PROFILE.split("Education:")[0], known=known + "\n" if known else "", title=job_title,
+        lines="\n".join(f"{n}. {l['text']}\n   TRUE: {plain(l['true'])}" + (f"  [{l['project']}]" if l["project"] else "") for n, l in enumerate(lines, 1))), texts)
+    for line, text in zip(lines, texts):
+        line["text"] = text
+    back = _true_lines_back(lines, work, ad)
+    if changed or back:
+        print(f"     backed up: {changed} line(s) reworded, {back} put back to the true line")
 
 
-def _label_projects(projects):
-    """Where he did a project, at the end of its title. HCL work has none of his MSc's or his own projects' tools."""
-    out = []
-    for title, lines in projects:
-        head, label = re.fullmatch(r"(.*?)\s*(\([^()]*\))?\s*", title, re.S).groups()
-        text = " ".join([title, *lines])
-        if label not in ("(HCL Technologies)", "(MSc Data Analytics)", "(Personal Project)"):
-            head, label = (head, "(MSc Data Analytics)") if label and "MSc" in label else (title.strip(), "(Personal Project)")
-        if _is_hcl(label) and _NOT_AT_HCL.search(re.sub(r"</?b>", "", text)):
-            label = "(MSc Data Analytics)" if _FROM_HIS_MSC.search(re.sub(r"</?b>", "", text)) else "(Personal Project)"
-        out.append((f"{head} {label}", lines))
-    return out
+def _true_lines_back(lines, work, ad):
+    """Replaces what he can't back up by the true line it came from, or by another one if that is
+    on the page already. Returns how many."""
+    back = 0
+    for n, line in enumerate(lines):
+        others = lines[:n] + lines[n + 1:]
+        if not _what_is_wrong(line, lines[:n], ad):
+            continue
+        bank  = dict(_every_project()).get(line["project"], []) if line["project"] else work
+        spare = [t for t in (line["true"], *bank) if not any(_says_the_same(t, o["text"]) for o in others)]
+        line["text"] = spare[0] if spare else line["true"]
+        back += 1
+    return back
 
 
-def _swap_unbacked(role, ad, bullets, projects):
-    """Lines that still claim something he can't back up make way for true ones from the templates."""
-    template = CONTENT.get(role) or {"bullets": TS_STATIC["hcl_java"] + TS_STATIC["hcl_prod"], "projects": TS_STATIC["projects"]}
-    words    = lambda t: set(re.findall(r"[a-z]{4,}", re.sub(r"</?b>", "", t).lower()))
-    good     = [b for b in bullets if not _cannot_back_up(b, ad=ad)]
-    swapped  = len(bullets) - len(good)
-    bullets  = [b if b in good else None for b in bullets]
-    for n, line in enumerate(bullets):
-        spare = [b for b in template["bullets"] if b not in bullets]
-        if line is None and spare:                 # the one that repeats the other lines least
-            others = [words(b) for b in bullets if b]
-            bullets[n] = min(spare, key=lambda b: max((len(words(b) & o) for o in others), default=0))
-    out = []
-    for title, lines in projects:
-        ok = [t for t in lines if not _cannot_back_up(t, not _is_hcl(title), ad)]
-        if len(ok) < min(2, len(lines)) or _cannot_back_up(title, not _is_hcl(title), ad):
-            taken = {t for t, _ in out + projects}
-            title, ok = next((p for p in template["projects"] if p[0] not in taken), (None, []))
-            swapped += 1
-        else:
-            swapped += len(lines) - len(ok)
-        if title:
-            out.append((title, ok))
-    if swapped:
-        print(f"     backed up: {swapped} line(s) replaced from the template")
-    return [b for b in bullets if b], out
+def _every_project():
+    return [p for c in (*CONTENT.values(), TS_STATIC, {"projects": MORE_PROJECTS}) for p in c["projects"]]
+
+
+def _as_projects(lines):
+    out = {}
+    for l in lines:
+        if l["project"]:
+            out.setdefault(l["project"], []).append(l["text"])
+    return list(out.items())
+
+
+_NOT_A_SKILL = re.compile(r"(?i)\b(?:years?|degree|bachelor|master'?s|ph\.?d|salary|visa|permit|licen[cs]e|driving|english|fluent|benefits?|hybrid|remote|onsite|on-site|equal opportunit\w*)\b")
+
+
+def _complete_skills(skills, keywords, ad):
+    """The ad's keywords that the model listed but forgot in the skills get a line of their own."""
+    have, missing = re.sub(r"</?b>", "", " ".join(skills)).lower(), []
+    for k in keywords if isinstance(keywords, list) else []:
+        k = k.strip(" .") if isinstance(k, str) else ""
+        inside = lambda text: re.search(rf"(?<![\w+#]){re.escape(k.lower())}(?![\w+#])", text)
+        if (1 < len(k) <= 40 and len(k.split()) <= 4 and not _NOT_A_SKILL.search(k) and inside(ad.lower())
+                and not inside(have) and k.lower() not in [m.lower() for m in missing]):
+            missing.append(k)
+    return [*skills, f"<b>Additional Skills</b>  –  {', '.join(missing[:24])}."] if missing else skills
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1153,7 +1303,7 @@ def generate_ai_content(job, retry=2):
     company_line = '(withheld: the ad below says "the company")' if description else company
 
     if description:
-        jd_block = f"""Full Job Description (pick and word his work for this job):
+        jd_block = f"""Job Description:
 ---
 {description[:6000]}
 ---"""
@@ -1163,354 +1313,98 @@ def generate_ai_content(job, retry=2):
             f"Title='{title}', Company='{company}'."
         )
 
-    user_content = f"""HARI_PROFILE (the truth — every bullet and project must trace back to it):
-{HARI_PROFILE}
+    work, projects            = _material(role)
+    work_lines, project_lines = _numbered(work, projects)
+    kind, mix, project_hint   = _SHAPE[role]
 
-TARGET ROLE:
+    user_content = f"""THE JOB
   Title   : {title}
   Company : {company_line}
-
-  (Ignore any 'category' label inferred elsewhere — it is auto-assigned by the
-  scraper and is frequently WRONG. The JD body below is the only thing to
-  anchor on. A 'Payments Business Analyst' role must be written as a payments
-  BA resume, not IT helpdesk, even if the scraper miscategorised it.)
+  Filed as: {kind} (by a scraper, so it can be wrong: the JD decides)
 
 {jd_block}
 
-WHAT THIS RESUME HAS TO DO:
-Get Hari shortlisted for this job, and hold up when the interviewer asks about
-any line of it. So the skills array covers everything the JD names, and the
-bullets show his real work, chosen and worded for this JD.
+HIS BACKGROUND
+{HARI_PROFILE}
+
+HIS WORK LINES (Software Engineer at HCL Technologies, all true)
+{work_lines}
+
+HIS PROJECTS (the only ones he has)
+{project_lines}
 
 ═══════════════════════════════════════════════════════════════════════
-THE FIRST RULE — BULLETS AND PROJECTS CLAIM ONLY WHAT HE CAN BACK UP.
-It comes before everything below. Lines that break it are thrown out.
+THE FIRST RULE: BULLETS AND PROJECTS CLAIM ONLY WHAT HE CAN BACK UP
 ═══════════════════════════════════════════════════════════════════════
+R1. Every experience bullet is one of his work lines, worded for this JD. Every
+    project is one of his projects. Nothing else is his.
+R2. The only tools allowed in experience bullets: Java 8, Spring Boot,
+    microservices, REST APIs, Hibernate/JPA, JUnit, Mockito, Maven, Python, pandas,
+    SQL, PostgreSQL, MySQL, Oracle, React, Angular, JavaScript, TypeScript, HTML,
+    CSS, AWS (EC2, S3, Lambda, CloudWatch), Docker, Jenkins, Git, Linux, shell
+    scripts, cron, Splunk, Dynatrace, ServiceNow, Jira, Confluence.
+R3. EVERY OTHER tool, platform, language, standard or method the JD names goes in
+    the skills and NOWHERE ELSE: Kubernetes, Terraform, Azure, Kafka, MongoDB,
+    Grafana, AI, LLMs, C++, Go, Active Directory and so on.
+R4. The JD's duties are not his work. If none of his work lines covers a duty,
+    leave it out of the bullets.
+R5. No figures (style rule 4).
 
-R1. EXPERIENCE BULLETS are work he did at HCL, with these tools and no others:
-      Java 8, Spring Boot, microservices, REST APIs, Hibernate/JPA, JUnit,
-      Mockito, Maven; Python, pandas; SQL, PostgreSQL, MySQL, Oracle; React,
-      Angular, JavaScript, TypeScript, HTML, CSS; AWS EC2, S3, Lambda and
-      CloudWatch; Docker, Jenkins, Git; Linux, shell scripts, cron; Splunk,
-      Dynatrace; ServiceNow, Jira, Confluence.
-    The work: building, testing and fixing services; REST and database
-    integrations; ETL jobs and scheduled reports; data validation and
-    reconciliation; SQL tuning; monitoring and alerting; incident response and
-    root cause analysis; releases and change control; requirements and UAT with
-    business analysts and operations teams; code reviews; documentation and
-    runbooks. The client was a bank.
+WRITE IT IN THIS ORDER
+1. "jd_keywords": every tool, language, platform, framework, standard, method and
+   technical concept the JD names, in the JD's exact spelling. No soft skills,
+   degrees, years of experience or company names.
+2. "bullets": EXACTLY 7, the one that matters most for this JD first. For each:
+     "jd"  : one thing this JD asks for, in its own words (7 different things)
+     "from": the work line that comes closest (7 different work lines)
+     "text": that work line, worded for that point of the JD. Never a plain copy.
+   The mix for this kind of job: {mix}
+   If the JD is clearly about something else, follow the JD.
+   If the job is customer-facing engineering (forward deployed, solutions, customer
+   or implementation engineer), at least 2 bullets come from the work lines about
+   users, requirements, UAT and stakeholders.
+3. "projects": the 2 that suit this JD best and nothing unrelated. {project_hint}
+   For each: "from" (its number) and "bullets" (3 lines: what he built, how it
+   works, how it was tested, run or used). Keep what was built and its tools; word
+   it for this JD.
+4. "skills": 5-7 lines in this exact format:
+   "<b>Category Name</b>  –  item1, item2, item3."
+   EVERY one of your jd_keywords is in there, in the JD's exact spelling, next to
+   his own skills that suit this JD. The most important for this JD come first.
+   ATS systems match exact strings, so leave nothing out.
 
-R2. PROJECTS may also use what he learned in his MSc or built himself: Power BI,
-    DAX, Power Query, Tableau, R, NumPy, scikit-learn, statistics, A/B testing,
-    Flask, FastAPI, Spring Cloud Gateway, OpenFeign, JWT, Docker Compose.
-
-R3. EVERY OTHER tool, platform, language, standard or method in the JD goes in
-    the skills array and NOWHERE ELSE: Kubernetes, Terraform, Azure, GCP, Kafka,
-    MongoDB, Grafana, AI, LLMs, RAG, Snowflake, C++, Go, Active Directory, etc.
-
-R4. KINDS OF WORK he hasn't done are never claimed, however central they are to
-    the JD: hardware, networks, laptops and printers, embedded or kernel code,
-    laboratories, factories, security testing, sales, onboarding customers,
-    mentoring or managing people. Show the closest work he has done instead.
-
-R5. NO FIGURES in bullets or projects. Nobody measured his results, so there are
-    no percentages, volumes, times, money, uptime, model scores, or numbers of
-    users, people and servers, in digits or in words. Say what he did, with
-    what, for whom and why.
-
-This is no reason to sound modest. For each main task in the JD, take the work
-in his profile that comes closest and describe it in the JD's own words:
-
-  JD: "Improve observability with Prometheus and Grafana"
-    ✓ "Improved the observability of Java services with <b>Splunk</b> dashboards
-       and <b>CloudWatch</b> alarms, so that failing payment flows were spotted early."
-    ✗ "Built Grafana dashboards on Prometheus metrics, cutting MTTR by 35%."
-  JD: "Deploy microservices to Kubernetes with Terraform"
-    ✓ "Packaged <b>Spring Boot</b> microservices as <b>Docker</b> images and released
-       them to AWS EC2 through Jenkins pipelines."
-  JD: "Build LLM applications with LangChain and RAG"
-    ✓ "Wrote <b>Python</b> pipelines that collect, clean and validate records from
-       several systems, ready for analysis."
-  JD: "Resolve laptop, printer and Active Directory tickets"
-    ✓ "Triaged and resolved user tickets in <b>ServiceNow</b> within SLA, and wrote
-       Confluence guides for the recurring ones."
-  In each case the tools he hasn't used (Grafana, Kubernetes, LangChain, Active
-  Directory) are in the skills array.
-
-STEP 0 — READ THE JD BEFORE WRITING ANYTHING.
-Read it top to bottom and answer these four questions to yourself (do not
-output the answers):
-
-   Q1. WHAT DOES THIS COMPANY ACTUALLY DO AND WHAT DOES THIS TEAM BUILD?
-
-   Q2. WHAT IS THE ROLE SHAPE? Pick exactly one:
-         (i)   PURE ENGINEERING — backend SWE, platform, infra, ML eng.
-         (ii)  CUSTOMER-FACING ENGINEERING — Forward Deployed Engineer,
-                 Solutions Engineer, Customer Engineer, Sales Engineer,
-                 Implementation Engineer, Developer Success / Advocate.
-         (iii) DATA / ANALYTICS — Data Analyst, BI Analyst, Data Scientist.
-         (iv)  BUSINESS ANALYST — requirements, stakeholder interviews,
-                 process mapping, documentation.
-         (v)   SUPPORT / TS — tickets, escalation, on-call, runbooks.
-
-   Q3. WHICH SKILLS, TOOLS AND CONCEPTS DOES THE JD NAME?
-       All of them go in the skills array, in the JD's exact wording. The ones
-       in R1 also go in the experience bullets.
-
-   Q4. WHAT ARE THE JD'S THREE MAIN TASKS, AND WHICH OF HIS REAL WORK IS CLOSEST
-       TO EACH? Those are his three "JD task" bullets (HC-5).
-
-If the JD is short or low-quality (e.g. scraped from Indeed / LinkedIn with
-just a title and 2 lines), infer the role shape and stack from the job title
-and the company name. Never assume "default backend SWE" — always derive
-from the JD.
-
-═══════════════════════════════════════════════════════════════════════
-HARD CONSTRAINTS — VIOLATION = REJECT YOUR OWN OUTPUT AND REWRITE.
-Before returning your JSON, verify each of these. If ANY fail, rewrite.
-═══════════════════════════════════════════════════════════════════════
-
-HC-1. IF THE JOB IS MACHINE LEARNING, AI OR DATA SCIENCE (not just any JD that
-      mentions "training" or a "model"): one project, marked "(MSc Data
-      Analytics)", trains and evaluates a model with scikit-learn. Say what it
-      predicts, what data it learns from, which algorithms he compared and how he
-      judged them (cross-validation, precision and recall, ROC AUC), without a
-      score. The experience bullets show the data side: SQL, Python, ETL, data
-      quality. He trained no models at HCL.
-
-HC-2. IF THE ROLE SHAPE FROM STEP 0 Q2 IS CUSTOMER-FACING ENGINEERING: at least
-      two experience bullets show his work with the client's people: gathering
-      requirements with the client's operations teams and business analysts,
-      supporting UAT with users, explaining incidents and fixes to stakeholders,
-      helping users after go-live. Use the word "client", "users" or
-      "stakeholders"; "cross-functional teams" doesn't count.
-
+NAMES AND FACTS
 HC-3. NEITHER THE HIRING COMPANY'S NAME NOR THE LITERAL JD JOB TITLE may
       appear anywhere in the resume body. If your draft contains either,
       REJECT and rewrite. In the ad, the name has been replaced by "the
       company". Hari has NEVER worked there: his bullets are HCL work, never
       work on that company's own products, platform, fleet, teams or customers.
 
-HC-3b. NEVER FABRICATE SPECIFIC NAMED REAL-WORLD CLIENT PROJECTS, SITES,
-      OR LOCATIONS. Hari worked at HCL Technologies on a financial-services
-      operations dashboard for an unnamed banking client. He has NEVER
-      worked on:
-        - any named Irish infrastructure project ("Drogheda WWTP",
-          "Dublin Port Tunnel", "Mater Hospital expansion", "Dublin Metro",
-          "Galway Bypass", "ESB Moneypoint", etc.)
-        - any named bank's named programme ("JP Morgan AML Migration",
-          "Mastercard Token Service Rollout", "AIB Core Banking Refresh",
-          "Citi Velocity Platform", etc.)
-        - any named hospital, council, university, or government project
-        - any named product owned by the HIRING company (e.g. "Stripe
-          Atlas", "Chalk Feature Store", "Cisco Webex Backend")
-        - any named startup product Hari did not actually build
-        - any specific named geographic site or facility
-      If you need to describe project context, use GENERIC phrasing:
-        ✓ "a regional infrastructure delivery programme"
-        ✓ "a payments operations dashboard for a financial-services client"
-        ✓ "an internal data-quality service for an enterprise customer"
-        ✗ "the Drogheda WWTP upgrade"
-        ✗ "the AIB SEPA migration"
-        ✗ "the Mater Hospital EHR rollout"
-      If your draft contains ANY proper noun that names a specific real-
-      world project, site, location, government body, hospital, council,
-      or third-party product Hari didn't personally build, REJECT and
-      rewrite using generic phrasing.
+HC-3b. NEVER name a real client, bank, project, site, city or product as something
+      he worked on or for. Use general words ("an enterprise client",
+      "a payments operations dashboard").
 
-HC-4. EVERY PROJECT TITLE ENDS WITH WHERE HE DID IT, exactly one of:
-        "(HCL Technologies)"    only for the bank's payments operations dashboard
-                                and its integrations, reports, monitoring, scripts
-        "(MSc Data Analytics)"  for data analysis, dashboards and models
-        "(Personal Project)"    for anything else he built himself
-      His payments microservices platform (see "Own project" in the profile) is
-      real code he can show: make it one of the two projects whenever the JD is
-      about Java, back-end, full-stack, microservices or payments.
+HC-4. FIXED FACTS: HCL Sep 2021 – Jan 2025; MSc in Data Analytics COMPLETED (Feb
+      2026), never "in progress"; "Bachelor of Engineering" or "BE", never "BEng";
+      never the word "Foundational"; never "ireland-jobs-tracker" or this
+      resume-writing process.
 
-HC-5. EXACTLY 7 EXPERIENCE BULLETS, SPLIT BY ROLE CATEGORY. This is the SHAPE of
-      the experience section — non-negotiable. Pick ONE category:
-        "core"     = his strongest HCL work for that category, each bullet on a
-                     different topic
-        "JD tasks" = this JD's three main tasks, each shown through the closest
-                     work from R1, in the JD's wording
+Bullets carry <b>bold</b> tags around one or two key terms (HTML).
 
-      (a) JAVA / BACKEND-JAVA roles:
-            3× core, ALL JAVA: Spring Boot REST APIs or microservices; the
-                  persistence layer (this bullet MUST contain "Hibernate" or
-                  "JPA"); object-oriented design and patterns with JUnit,
-                  Mockito and Maven.
-            3× JD tasks (code reviews, sprint planning and estimates, debugging,
-                  SQL tuning, integrations — whatever THIS JD stresses).
-            1× Docker / AWS / Jenkins.
-            Python ETL, dashboards and pure support bullets don't belong here.
-      (b) PYTHON / BACKEND-PYTHON roles:
-            3× core: Python scripts and automation, ETL pipelines, pandas and SQL.
-            3× JD tasks.
-            1× Docker / AWS / Jenkins.
-      (c) CLOUD / DEVOPS roles (cloud engineer, platform, DevOps, infra):
-            3× core: AWS (EC2, S3, Lambda, CloudWatch), CI/CD with Jenkins,
-                  automation with Python and shell scripts.
-            3× JD tasks.
-            1× Docker.
-      (d) IT SUPPORT / HELPDESK / DESKTOP / ICT SUPPORT roles:
-            4× JD tasks: tickets, triage, escalation, SLAs, user communication,
-                  documentation — for business applications, not devices.
-            3× other HCL support work that strengthens the application.
-      (e) DATA ANALYST / DATA SCIENTIST / BI / ML roles:
-            3× core: SQL and pandas analysis, ETL, scheduled reports, dashboards
-                  and data quality.
-            3× JD tasks.
-            1× deployment, automation or AWS.
-      (f) AI / GENAI / LLM ENGINEER roles:
-            3× core, Java and Python together: back-end services, REST APIs, data
-                  pipelines.
-            3× JD tasks.
-            1× Docker / AWS / Jenkins.
-      (g) OTHER DEV (React / Vue / Angular / Frontend / Mobile / Full-Stack):
-            3× core: React and Angular front-end work with TypeScript, on Spring
-                  Boot REST APIs.
-            3× JD tasks.
-            1× Docker / Jenkins build and release.
-      (h) SUPPORT / SRE / PRODUCTION-SUPPORT / INCIDENT-RESPONSE roles:
-            3× core: P1/P2 incident response, monitoring with Splunk and
-                  Dynatrace, root cause analysis, SLAs, ServiceNow.
-            3× JD tasks.
-            1× Linux and shell scripting.
-
-      If the JD is outside software and data (hardware, industrial, laboratory,
-      networks), use (h) or (c), whichever is closer.
-      If the JD is a hybrid (e.g. "Full-Stack Java + AWS"), pick the dominant
-      flavour from the title and primary responsibilities; do not invent a new
-      split. Count your bullets: if not exactly 7, REJECT and rewrite.
-
-HC-6. BOTH PROJECTS SUIT THE JD AND NOTHING UNRELATED. The topic comes from the
-      JD, the tools come from R1 and R2. Both belong to the JD's category:
-      (a) JAVA          → Spring Boot, Hibernate/JPA, REST APIs, JUnit
-      (b) PYTHON        → Python, pandas, FastAPI or Flask, PostgreSQL
-      (c) CLOUD/DEVOPS  → AWS, Docker, Jenkins, Linux, CloudWatch, scripts
-      (d) IT SUPPORT    → tickets, knowledge base, monitoring, scripts
-      (e) DATA/DS/BI    → SQL, ETL, pandas, Power BI, Tableau, statistics
-      (f) AI/ML         → Python, scikit-learn, a model served with FastAPI
-      (g) FRONTEND/WEB  → React or Angular, TypeScript, REST APIs
-      (h) SRE/SUPPORT   → monitoring, alerting, incidents, runbooks, automation
-
-═══════════════════════════════════════════════════════════════════════
-FINAL VERIFICATION CHECKLIST — RUN THIS BEFORE RETURNING JSON.
-═══════════════════════════════════════════════════════════════════════
-Walk through every one of these. If any fail, fix and re-check.
-  □ R1–R4: every tool and task in the bullets and projects is in the profile.
-           Read each line and ask: "Did he use this at HCL?"
-  □ R5: no digits in bullets and projects, except in names (Java 8, EC2, P1/P2).
-  □ Skills: every tool and concept the JD names is there.
-  □ HC-3: hiring company name and JD job title appear NOWHERE in body.
-  □ HC-4: both project titles end with one of the three labels.
-  □ HC-5: exactly 7 experience bullets, composed per the category split.
-          For Java JDs specifically, the Hibernate/JPA bullet exists.
-  □ Banned fluff words absent: spearheaded, leveraged, leveraging,
-    utilized, utilising, testament, revolutionized, fostered, dynamic,
-    robust, driven, cutting-edge, proven track record.
-  □ JSON is well-formed and matches the schema exactly.
-
-═══════════════════════════════════════════════════════════════════════
-
-INSTRUCTIONS:
-1. SOUND LIKE A REAL ENGINEER. Each bullet describes ONE coherent piece of work,
-   not two or three JD requirements crammed together. It leads with a strong
-   past-tense verb (no repeats within the resume) and sounds like something Hari
-   would say out loud in an interview. JD points he can't back up stay out of the
-   bullets; the skills array covers them.
-
-2. BE CONFIDENT ABOUT WHAT HE HAS DONE. Never use phrases like "exposure to",
-   "familiarity with", "basic understanding", "willingness to learn",
-   "interest in". State it plainly.
-
-3. MIRROR THE JD'S WORDING for the work he has done: call it "observability",
-   "data pipelines", "incident management" or "system integrations" if the JD
-   does. ATS systems and recruiters match on exact strings. (The
-   banking-standard names from the global forbidden list — SWIFT, MT103,
-   ISO 20022, SEPA, PSD2, Open Banking, tokenization, cross-border payments,
-   instant payments, BFSI — are NEVER written, even if the JD has them:
-   paraphrase as "payments processing", "transaction message flows",
-   "financial-services compliance".)
-
-4. REFRAME REAL WORK TO THE JD'S ANGLE — production support → reliability /
-   application support / incident management; ETL → data engineering / pipeline
-   development; Splunk and Dynatrace dashboards → operational reporting;
-   Confluence documentation → user guides / training material; REST APIs →
-   system integrations; the payments dashboard → payments BA / domain analysis.
-
-5. DON'T FALL BACK ON THE SAME BULLETS FOR EVERY JD. Do not default to "payments
-   operations dashboard" unless the JD is about payments, operations or BI. Pick
-   the work that answers this JD, and say what it was for.
-     - DATA / ANALYTICS shape: lean toward querying, reports, data quality,
-       explaining findings to the business.
-     - BUSINESS ANALYST shape: requirements, documentation, UAT, change control.
-     - SUPPORT / TS shape: ticket flow, escalation, runbooks, talking to users.
-     - PURE ENGINEERING shape: building, testing, integrating, releasing.
-
-6. PROJECT NAMES describe the problem or system in 4-7 words, like an internal
-   project name. NEVER name a project after the hiring company, NEVER copy the
-   JD's job title, no buzzwords such as "Real-Time", "At Scale", "AI-Powered".
-   Each project has exactly 3 bullets of real-sounding work.
-   DO NOT cite "ireland-jobs-tracker", any GitHub repo by name, or this
-   resume-generation pipeline.
-
-7. NEVER CONTRADICT THE JD — if the JD is "Payments BA", write a payments BA
-   resume even if the scraper's 'category' label suggested something else.
-   JD content is ground truth, category is noise.
-
-8. FIXED FACTS — keep these exactly as written in the profile: candidate name,
-   contact details, employer name & dates (HCL Sep 2021 – Jan 2025), education
-   (MSc NCI Feb 2026, BE SNS College 2021), IELTS score, 3.5 years in total.
-   Which work to show, the wording and the project topics are yours to choose.
-9. Bullets must use <b>bold</b> tags around one or two key technologies (HTML).
-10. Skill lines must follow this exact format:
-   "<b>Category Name</b>  –  item1, item2, item3."
-11. CRITICAL — Education: Hari's MSc is COMPLETED (Feb 2026). NEVER write "in progress",
-   "currently pursuing", "currently completing", or any similar phrase. It is done.
-12. CRITICAL — Never use the abbreviation "BEng". If you mention the degree, write
-   "Bachelor of Engineering" or "BE" in full.
-13. CRITICAL — Never use the word "Foundational" anywhere (e.g. not "Angular (Foundational)"
-    or "Frontend (Foundational)"). Just write the skill name without qualifiers.
-
-Return ONLY a valid JSON object with this exact structure (no markdown fences):
+Return ONLY this JSON:
 {{
+  "jd_keywords": ["...", "..."],
   "bullets": [
-    "Bullet 1 with <b>bold tech</b>: what he did, with what, and what it was for...",
-    "Bullet 2...",
-    "Bullet 3...",
-    "Bullet 4...",
-    "Bullet 5...",
-    "Bullet 6...",
-    "Bullet 7..."
-  ],
-  "skills": [
-    "<b>Category</b>  –  skill1, skill2, skill3.",
-    "<b>Category</b>  –  skill1, skill2.",
-    "<b>Category</b>  –  skill1, skill2, skill3."
+    {{"jd": "what the JD asks for", "from": "W4", "text": "Bullet 1 with <b>bold</b>..."}},
+    {{"jd": "...", "from": "W11", "text": "Bullet 2..."}},
+    ... 7 in total
   ],
   "projects": [
-    {{
-      "title": "Project Name (HCL Technologies)",
-      "bullets": [
-        "Project bullet 1...",
-        "Project bullet 2...",
-        "Project bullet 3..."
-      ]
-    }},
-    {{
-      "title": "Project Name 2 (Personal Project)",
-      "bullets": [
-        "Project bullet 1...",
-        "Project bullet 2...",
-        "Project bullet 3..."
-      ]
-    }}
-  ]
-}}
-
-Requirements: exactly 7 experience bullets, 5-7 skill lines, exactly 2 projects.
-Return ONLY the JSON object — no markdown fences, no commentary."""
+    {{"from": "P2", "bullets": ["...", "...", "..."]}},
+    {{"from": "P5", "bullets": ["...", "...", "..."]}}
+  ],
+  "skills": ["<b>Category</b>  –  skill1, skill2, skill3.", "..."]
+}}"""
 
     note = ""
     for attempt in range(retry + 1):
@@ -1521,26 +1415,25 @@ Return ONLY the JSON object — no markdown fences, no commentary."""
                 config=_genai_types.GenerateContentConfig(
                     system_instruction=ELITE_SYSTEM_PROMPT,
                     response_mime_type="application/json",
-                    temperature=0.7,
+                    temperature=0.6,
                 ),
             )
             raw = (response.text or "").strip()
 
-            data     = json.loads(raw)
-            bullets  = data["bullets"]
-            skills   = data["skills"]
-            projects = [(p["title"], p["bullets"]) for p in data["projects"]]
-            bullets, projects = _only_backed(client, title, description, role, bullets, projects)
+            data  = json.loads(raw)
+            lines = _read_bullets(data["bullets"], work, 7) + _read_projects(data["projects"], projects, 2)
+            _only_backed(client, title, description, lines, work)
             if names.limited:
-                bullets, projects = _second_look(client, company, bullets, projects)
-            found = names.to_rewrite(*bullets, *skills, *(t for title_, bl in projects for t in (title_, *bl)))
+                _second_look(client, company, lines)
+            skills = _complete_skills(data["skills"], data.get("jd_keywords"), description)
+            found  = names.to_rewrite(*(l["text"] for l in lines), *skills)
             if found and attempt < retry:
                 note = _rewrite_note(found)
                 continue
-            bullets  = [names.take_out(b) for b in bullets]
-            projects = [(names.take_out(t), [names.take_out(b) for b in bl]) for t, bl in projects]
-            bullets, projects = _swap_unbacked(role, description, bullets, projects)     # the second look may have added something
-            return bullets, names.clean_skills(skills), projects
+            for line in lines:
+                line["text"] = names.take_out(line["text"])
+            _true_lines_back(lines, work, description)     # the last steps may have added something
+            return [l["text"] for l in lines if not l["project"]], names.clean_skills(skills), _as_projects(lines)
 
         except (json.JSONDecodeError, KeyError, TypeError) as e:
             if attempt < retry:
@@ -1572,15 +1465,15 @@ TS_STATIC = {
         "Maintain high accuracy across <b>quality audits</b> and calibration sessions while handling sensitive and graphic content with resilience, sound judgement, and strict confidentiality.",
     ],
     "hcl_java": [
-        "Built and maintained <b>Java Spring Boot</b> services and <b>REST APIs</b> for banking and payments platforms, including transaction validation rules that flagged anomalous and suspicious activity.",
-        "Wrote <b>SQL</b> queries against Oracle and MySQL to investigate data issues and audit transaction records for accuracy and compliance.",
+        "Built and maintained <b>Java Spring Boot</b> services and <b>REST APIs</b> for a banking client's payments applications, including validation rules and alerts for failed or stuck transactions.",
+        "Wrote <b>SQL</b> queries against Oracle and MySQL to investigate data issues and check transaction records for accuracy.",
         "Translated business rules into tested, maintainable code with QA and business stakeholders in Agile sprints.",
     ],
     "hcl_prod": [
-        "Owned <b>incident management</b> for high-availability banking platforms, triaging and resolving P1/P2 incidents within strict <b>SLAs</b>.",
+        "Handled <b>P1/P2 incidents</b> for a banking client's applications, from first triage to resolution, within strict <b>SLAs</b>.",
         "Managed incident, problem, and change tickets in <b>ServiceNow</b>, escalating to the right resolver groups and documenting root cause for every case.",
         "Monitored production health with <b>Splunk</b> and <b>Dynatrace</b>, spotting abnormal transaction patterns early and giving stakeholders clear, timely status updates.",
-        "Wrote runbooks and knowledge-base articles that standardised responses to recurring issues and cut onboarding time for new analysts.",
+        "Wrote runbooks and knowledge-base articles in <b>Confluence</b>, so that recurring issues were handled the same way every time.",
     ],
     "skills": [
         "<b>Trust &amp; Safety</b>  –  Content moderation, policy enforcement, community standards, escalation handling, abuse and fraud pattern detection.",
@@ -1607,7 +1500,7 @@ WRITING STYLE:
 4. Never name the hiring company anywhere in the output.
 5. Never use the banking-standard terms: SWIFT, MT103, ISO 20022, SEPA, PSD2, Open Banking, BFSI.
 6. NO FIGURES: nobody measured his results, so no percentages, volumes, times or team sizes, in digits or in words.
-6b. He has to back up every line in the interview. HCL bullets and the project claim only tools and work that HARI_PROFILE names; anything else the JD asks for goes in the skills.
+6b. He has to back up every line in the interview. Every HCL bullet is one of his work lines and the project is one of his projects, worded for the JD. The JD's own duties are not his HCL work. Any other tool or term of the JD goes in the skills.
 7. Wrap key JD terms in <b></b> sparingly (1-2 per bullet)."""
 
 
@@ -1623,6 +1516,9 @@ def generate_ts_ai_content(job, retry=2):
     company_line = '(withheld: the ad below says "the company")' if description else company
     jd_block = (f"Full Job Description:\n---\n{description[:6000]}\n---" if description
                 else f"No JD body available. Infer requirements from Title='{title}', Company='{company}'.")
+
+    work, projects            = _material("trust_safety")
+    work_lines, project_lines = _numbered(work, projects)
 
     user_content = f"""HARI_PROFILE:
 {HARI_PROFILE}
@@ -1642,6 +1538,12 @@ TARGET ROLE:
 
 {jd_block}
 
+HIS WORK LINES (Software Engineer at HCL Technologies, all true)
+{work_lines}
+
+HIS PROJECTS (the only ones he has)
+{project_lines}
+
 HARD CONSTRAINTS — violation = rewrite before answering:
 TS-1. Neither the current role's employer nor its client may EVER be
       identifiable. Never name an employer for that role. Never write Meta,
@@ -1652,27 +1554,26 @@ TS-1. Neither the current role's employer nor its client may EVER be
 TS-2. "current": EXACTLY 4 bullets, present tense, tailored to this JD's
       Trust & Safety duties (moderation, policy, escalations, investigations,
       quality, risk — whatever the JD emphasises).
-TS-3. "hcl_java": EXACTLY 3 bullets about Java development (Spring Boot, REST
-      APIs, SQL) at HCL. Angle them toward what helps a T&S role: rule-based
-      validation, anomaly/suspicious-activity flagging, data investigation,
-      audit trails, accuracy.
-TS-4. "hcl_prod": EXACTLY 4 bullets about production support at HCL: incident
-      management, SLAs, ServiceNow tickets/escalation, monitoring (Splunk,
-      Dynatrace), runbooks, stakeholder communication. Angle them toward
-      escalation handling, triage, pattern spotting and documentation.
+TS-3. "hcl_java": EXACTLY 3 bullets from his work lines about development and
+      data (Spring Boot, REST APIs, SQL). "from" is the number of the work line,
+      "text" is that line worded for this JD: validation rules, data
+      investigation, audit trails, accuracy.
+TS-4. "hcl_prod": EXACTLY 4 bullets from his work lines about support: incidents,
+      SLAs, ServiceNow tickets and escalation, monitoring, runbooks, updates to
+      stakeholders. Stress triage, escalation, spotting patterns, documentation.
 TS-5. "skills": 5-6 lines. Must contain EVERY skill, tool, policy area and
       competency the JD names, in the JD's exact wording.
-TS-6. "projects": EXACTLY 1 project, from his MSc Data Analytics, relevant to
-      online safety / fraud / abuse / risk analytics (Python, SQL, Power BI).
+TS-6. "projects": EXACTLY 1 of his projects, the closest to online safety, fraud,
+      abuse or risk. Keep what was built and its tools; word it for this JD.
 TS-7. Keep every bullet under ~30 words so the resume fits on two pages.
 
 Return ONLY this JSON (no markdown fences):
 {{
   "current":   ["...", "...", "...", "..."],
-  "hcl_java":  ["...", "...", "..."],
-  "hcl_prod":  ["...", "...", "...", "..."],
+  "hcl_java":  [{{"from": "W1", "text": "..."}}, ... 3 in total],
+  "hcl_prod":  [{{"from": "W4", "text": "..."}}, ... 4 in total],
   "skills":    ["<b>Category</b>  –  item, item, item.", "..."],
-  "projects":  [{{"title": "Project Name (MSc Data Analytics)", "bullets": ["...", "..."]}}]
+  "projects":  [{{"from": "P1", "bullets": ["...", "..."]}}]
 }}"""
 
     note = ""
@@ -1688,30 +1589,23 @@ Return ONLY this JSON (no markdown fences):
                 ),
             )
             data = json.loads((response.text or "").strip())
-            out = {
-                "current":   data["current"][:4],
-                "hcl_java":  data["hcl_java"][:3],
-                "hcl_prod":  data["hcl_prod"][:4],
-                "skills":    data["skills"],
-                "projects":  [(p["title"], p["bullets"]) for p in data["projects"][:1]],
-            }
-            if (len(out["current"]) != 4 or len(out["hcl_java"]) != 3
-                    or len(out["hcl_prod"]) != 4 or not out["projects"]):
+            out   = {"current": data["current"][:4], "skills": data["skills"]}
+            if len(out["current"]) != 4 or len(data["hcl_java"]) < 3 or len(data["hcl_prod"]) < 4:
                 raise KeyError("wrong bullet counts")
-            hcl, out["projects"] = _only_backed(client, title, description, "trust_safety",
-                                                out["hcl_java"] + out["hcl_prod"], out["projects"])
-            out["hcl_java"], out["hcl_prod"] = hcl[:3], hcl[3:]
+            lines = _read_bullets(data["hcl_java"][:3] + data["hcl_prod"][:4], work, 7) + _read_projects(data["projects"], projects, 1)
+            _only_backed(client, title, description, lines, work)
             out["current"] = [b if not _FIGURE.search(_NOT_A_FIGURE.sub(" ", b)) else TS_STATIC["current"][n]
                               for n, b in enumerate(out["current"])]
-            lists = ("current", "hcl_java", "hcl_prod")
-            texts = [b for k in lists for b in out[k]] + out["skills"] + [t for p in out["projects"] for t in (p[0], *p[1])]
-            found = names.to_rewrite(*texts)
+            found = names.to_rewrite(*out["current"], *out["skills"], *(l["text"] for l in lines))
             if found and attempt < retry:
                 note = _rewrite_note(found)
                 continue
-            out.update({k: [names.take_out(b) for b in out[k]] for k in lists})
-            out["skills"]   = names.clean_skills(out["skills"])
-            out["projects"] = [(names.take_out(t), [names.take_out(b) for b in bl]) for t, bl in out["projects"]]
+            for line in lines:
+                line["text"] = names.take_out(line["text"])
+            _true_lines_back(lines, work, description)
+            hcl = [l["text"] for l in lines if not l["project"]]
+            out.update(current=[names.take_out(b) for b in out["current"]], skills=names.clean_skills(out["skills"]),
+                       hcl_java=hcl[:3], hcl_prod=hcl[3:], projects=_as_projects(lines))
             if _TS_CLIENT_LEAK.search(json.dumps(out)):
                 raise KeyError("client name leaked")
             return out
