@@ -855,7 +855,8 @@
   "dexcom.eightfold.ai/dexcom.com": "Dexcom",
   "morganstanley.eightfold.ai/morganstanley.com": "Morgan Stanley",
   "amdocs.eightfold.ai/amdocs.com": "Amdocs",
-  "careers.micron.com/micron.com": "Micron Technology"
+  "careers.micron.com/micron.com": "Micron Technology",
+  "infineon.eightfold.ai/infineon.com": "Infineon"
  },
  "successfactors": {
   "careers.esb.ie": "ESB",
@@ -867,6 +868,7 @@
   "careers.ornua.com": "Ornua",
   "careers.sap.com": "SAP",
   "jobs.atos.net": "Atos",
-  "careers.capgemini.com": "Capgemini"
+  "careers.capgemini.com": "Capgemini",
+  "jobs.aib.ie": "AIB"
  }
 }

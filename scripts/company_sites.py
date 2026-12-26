@@ -22,7 +22,10 @@ About half of the names come from LastRound AI's directory of hiring systems
 (datahub.io/lastroundai-hiring-data, CC BY 4.0), searched for jobs in Ireland on
 2026-12-26.
 
-A site that doesn't answer is skipped for the day.
+A site that doesn't answer is skipped for the day. Workday lets a GitHub server
+read only some of its companies before it asks to stop, so there they take
+turns. From a computer at home they all answer:
+    SOURCES=companies python3 scripts/search_jobs.py
 """
 import collections, html, json, os, re, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
@@ -36,8 +39,8 @@ SOURCE = "Company site"
 MAX_AGE_DAYS = 365
 
 _HEADERS = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-    "Accept": "application/json, text/html;q=0.9, */*;q=0.8", "Accept-Language": "en-US,en;q=0.9",
+    "User-Agent": "personal-job-search/1.0",
+    "Accept": "application/json, text/html;q=0.9, */*;q=0.8", "Accept-Language": "en",
 }
 
 # ── Places ────────────────────────────────────────────────────────────────────
@@ -96,11 +99,12 @@ _local = threading.local()
 
 
 def _get(url, body=None, headers=None):
-    """GET, or POST if there's a body. Tries again when the site is busy."""
+    """GET, or POST if there's a body. Tries again when the site is busy, but not
+    when it has started asking visitors to prove they aren't a program."""
     session = _local.__dict__.setdefault("session", requests.Session())
     for wait in (2, 6, 0):
         r = session.request("POST" if body else "GET", url, json=body, timeout=30, headers={**_HEADERS, **(headers or {})})
-        if r.status_code not in (429, 500, 502, 503, 504) or not wait:
+        if r.status_code not in (429, 500, 502, 503, 504) or not wait or r.headers.get("cf-mitigated"):
             break
         time.sleep(wait)
     r.raise_for_status()
@@ -332,8 +336,17 @@ def tiktok(key, name):
 
 
 # How many sites of a system are read at the same time.
-READERS = {greenhouse: 8, lever: 6, ashby: 6, smartrecruiters: 4, workday: 12, eightfold: 6, successfactors: 6,
+READERS = {greenhouse: 8, lever: 6, ashby: 6, smartrecruiters: 4, workday: 4, eightfold: 6, successfactors: 6,
            amazon: 1, apple: 1, google: 1, netflix: 1, tiktok: 1}
+# After this many "too many requests" the rest of a system waits for another day.
+MAX_REFUSALS = 3
+
+
+def _in_turn(sites):
+    """A system's sites, each day starting 8 further down the list."""
+    sites = list(sites.items())
+    first = int(time.time() // 86400) * 8 % len(sites)
+    return sites[first:] + sites[:first]
 
 
 def search(wanted, only=None):
@@ -342,14 +355,23 @@ def search(wanted, only=None):
     with open(LIST, encoding="utf-8") as f:
         companies = json.load(f)
     found, failed, counts = [], [], collections.Counter()
+    refusals, waiting_turn = collections.Counter(), collections.Counter()
     oldest = _day(time.time() - MAX_AGE_DAYS * 86400)
 
+    def refused(reader, e):
+        code = getattr(getattr(e, "response", None), "status_code", None)
+        refusals[reader.__name__] += code == 429
+        return code
+
     def read(reader, key, name):
+        if refusals[reader.__name__] >= MAX_REFUSALS:
+            waiting_turn[reader.__name__] += 1
+            return
         try:
             jobs = [dict(j, location=where(j)) for j in reader(key, name)
                     if j["title"] and where(j) and not _NO_OPENING.search(j["title"])]
         except Exception as e:
-            failed.append(f"{name} ({getattr(getattr(e, 'response', None), 'status_code', None) or type(e).__name__})")
+            failed.append(f"{name} ({refused(reader, e) or type(e).__name__})")
             return
         for j in jobs:
             more = j.pop("more")
@@ -359,7 +381,8 @@ def search(wanted, only=None):
             if more and wanted(j):
                 try:
                     j["description"] = more()
-                except Exception:           # not in the tracker yet, so the next run tries again
+                except Exception as e:      # not in the tracker yet, so the next run tries again
+                    refused(reader, e)
                     counts["unread"] += 1
                     continue
             if j["location"].startswith("Remote (") and _MUST_LIVE.search(j["description"]):
@@ -369,13 +392,16 @@ def search(wanted, only=None):
 
     started = time.time()
     pools   = [(ThreadPoolExecutor(n), reader) for reader, n in READERS.items() if companies.get(reader.__name__) and (not only or reader.__name__ in only)]
-    waiting = [pool.submit(read, reader, key, name) for pool, reader in pools for key, name in companies[reader.__name__].items()]
+    waiting = [pool.submit(read, reader, key, name) for pool, reader in pools for key, name in _in_turn(companies[reader.__name__])]
     for w in waiting:
         w.result()
-    print(f"        {len(waiting)} career sites read in {time.time() - started:.0f} s → {len(found)} openings, "
+    read_now = len(waiting) - len(failed) - sum(waiting_turn.values())
+    print(f"        {read_now} career sites read in {time.time() - started:.0f} s → {len(found)} openings, "
           f"{sum(j['location'].startswith('Remote (') for j in found)} of them remote in Europe or worldwide"
           + (f"; {counts['unread']} ads couldn't be opened" if counts["unread"] else ""))
     print(f"        left out: {counts['old']} more than a year old, {counts['elsewhere']} remote but only for people in another country")
     if failed:
         print(f"        {len(failed)} didn't answer: " + ", ".join(sorted(failed)[:60]))
+    for system, n in waiting_turn.items():
+        print(f"        {system} asked us to stop for today: {n} more companies get their turn on the next days")
     return found

@@ -68,7 +68,8 @@ JOBS_FILE   = os.path.join(ROOT, "web", "data", "jobs.json")
 # An extra LinkedIn search only costs what it finds that the others didn't, so
 # those lists are long. The end of the log says how many jobs each search added:
 # prune by that. (Until 2026-12-26 this was 107 separate searches; 37 of them
-# never kept a job over five runs.)
+# never kept a job over five runs. That day 20 more were tried, 30 days back:
+# 2,000 postings the others hadn't found, $0.66, and 6 jobs. Six of the 20 stayed.)
 SEARCH_GROUPS = [
     {"label": "Java, backend and software engineering", "category": "Full Stack",
      "linkedin":       ["java developer", "java", "spring boot", "software engineer",
@@ -77,9 +78,7 @@ SEARCH_GROUPS = [
                         "application developer", "api developer",
                         "graduate software engineer", "junior software engineer",
                         "associate software engineer", "entry level software engineer",
-                        "software engineer intern", "junior developer", "graduate developer",
-                        "associate developer", "technology graduate", "mainframe developer",
-                        "cobol developer"],
+                        "software engineer intern", "junior developer", "graduate developer"],
      "linkedin_max":   1000,
      "linkedin_all":   True,
      "linkedin_by_city": ["java developer", "software engineer", "software developer",
@@ -135,10 +134,7 @@ SEARCH_GROUPS = [
                         "infrastructure engineer", "systems engineer", "linux engineer",
                         "kubernetes engineer", "release engineer", "operations engineer",
                         "security engineer", "cyber security analyst", "soc analyst",
-                        "network engineer", "noc engineer", "iam engineer",
-                        "observability engineer", "middleware engineer", "mainframe",
-                        "product support engineer", "customer support engineer",
-                        "escalation engineer", "incident management engineer"],
+                        "network engineer", "noc engineer", "iam engineer"],
      "linkedin_max":   1000,
      "linkedin_all":   True,
      "indeed":         ["application support engineer", "production support engineer",
@@ -170,7 +166,6 @@ SEARCH_GROUPS = [
                         "service desk analyst", "helpdesk analyst",
                         "desktop support engineer", "systems administrator",
                         "IT technician", "network administrator", "IT support specialist",
-                        "IT administrator", "IT operations analyst", "application analyst",
                         "end user computing engineer"],
      "linkedin_max":   400,
      "indeed":         ["graduate IT support", "IT support analyst"]},
@@ -417,7 +412,7 @@ _HARD_NON_TECH = _words(
     r"farm\w*", r"ecolog\w*", r"ombudsman", r"hydro\w*", r"critical facilities",
     r"lqa", r"hr (?:business )?partner", r"compensation", r"physical security", r"sprinklers?",
     r"hardware (?:test|validation|verification|design)", r"field applications? engineer",
-    r"product designer", r"control systems? engineer", r"implants?",
+    r"product designer", r"control systems? engineer", r"implants?", r"estimators?",
 )
 
 # Roles that need a language other than English.
@@ -667,10 +662,14 @@ def _run_field(run, *names):
             return v
     return None
 
-def _run_actor(client, actor_id, run_input, timeout_secs=None, max_items=None, max_usd=None, info=None):
-    """Run an actor and return its dataset items. A transient failure (network
-    blip, Apify 5xx) gets one retry instead of losing that search. `info` (a
-    dict) receives how the run ended and what it charged for."""
+# Dollars this run's searches cost, by our own count (see Budget).
+SPENT = []
+
+def _run_actor(client, actor_id, run_input, price=0, timeout_secs=None, max_items=None, max_usd=None, info=None):
+    """Run an actor and return its dataset items, at `price` dollars each. A
+    transient failure (network blip, Apify 5xx) gets one retry instead of losing
+    that search. `info` (a dict) receives how the run ended and what it charged
+    for."""
     actor = client.actor(actor_id)
     kw = {}
     if timeout_secs:
@@ -694,7 +693,9 @@ def _run_actor(client, actor_id, run_input, timeout_secs=None, max_items=None, m
         info["charged"] = dict(_run_field(run, "chargedEventCounts", "charged_event_counts") or {})
     for attempt in (1, 2, 3):
         try:
-            return list(client.dataset(_dataset_id(run)).iterate_items())
+            items = list(client.dataset(_dataset_id(run)).iterate_items())
+            SPENT.append(0.001 + len(items) * price + 0.0001 * (info or {}).get("charged", {}).get("job-filtered", 0))
+            return items
         except Exception:
             if attempt == 3:
                 raise
@@ -749,9 +750,12 @@ TURNED_DOWN_FILE = os.path.join(ROOT, ".cache", "linkedin_turned_down.json")
 TURNED_DOWN_DAYS = 35
 
 def _rules():
-    """Changes with the filters: what they turned down before may then get in."""
-    with open(os.path.abspath(__file__), "rb") as f:
-        return f"{hashlib.md5(f.read()).hexdigest()} {MAX_YEARS_EXPERIENCE:g}"
+    """Changes with the filters (the parts of this file named here): what they
+    turned down before may then get in."""
+    with open(os.path.abspath(__file__), encoding="utf-8") as f:
+        parts = f.read().split("\n# ── ")
+    filters = [p for p in parts if p.startswith(("Experience filter", "Relevance allow-list", "Strict title-driven"))]
+    return f"{hashlib.md5(''.join(filters).encode()).hexdigest()} {MAX_YEARS_EXPERIENCE:g}"
 
 def load_turned_down():
     """LinkedIn job id → the day it was turned down."""
@@ -827,7 +831,7 @@ def search_linkedin(client, queries, max_results, credit=None, cities=None):
                     "job_post_time":       str(LOOKBACK_DAYS * 86400),
                     "exclude_job_ids":     sorted(SEEN_LINKEDIN_IDS),
                 },
-                timeout_secs=min(LINKEDIN_TIMEOUT_SECS * len(queries), LINKEDIN_MAX_TIMEOUT_SECS),
+                price=0.00035, timeout_secs=min(LINKEDIN_TIMEOUT_SECS * len(queries), LINKEDIN_MAX_TIMEOUT_SECS),
                 max_items=max_results, max_usd=max_usd, info=info,
             )
         except Exception as e:
@@ -884,7 +888,7 @@ def search_indeed(client, query, max_results=RESULTS_PER_QUERY):
                 "datePosted": _indeed_date_posted(LOOKBACK_DAYS),
             },
             # $0.0001/result plus start fees
-            max_items=max_results, max_usd=max_results * 0.00015 + 0.01,
+            price=0.0001, max_items=max_results, max_usd=max_results * 0.00015 + 0.01,
         )
         jobs  = []
         # Since the actor's Sep 2026 update, company/location/description are
@@ -931,7 +935,7 @@ def search_glassdoor(client, query, max_results=RESULTS_PER_QUERY):
             },
             timeout_secs=GLASSDOOR_TIMEOUT_SECS,
             # $0.0004/result plus start fees
-            max_items=max_results, max_usd=max_results * 0.0006 + 0.01,
+            price=0.0004, max_items=max_results, max_usd=max_results * 0.0006 + 0.01,
         )
         jobs  = []
         for item in items:
@@ -1164,11 +1168,13 @@ _OPERATIONS_TITLE = _words(
     r"support", r"operations", r"network\w*", r"security", r"cyber\w*", r"threat", r"soc", r"incident", r"detection", r"cloud",
     r"infrastructure", r"systems?", r"linux", r"platform", r"reliability", r"365", r"administrator", r"data ?cent(?:er|re)",
     r"deployment", r"vulnerability", r"penetration", r"finops", r"ci", r"noc", r"iam", r"identity", r"middleware",
-    r"observability", r"escalations?",
+    r"observability", r"escalations?", r"euc", r"end user computing", r"(?:level|l) ?[1-3]",
 )
+_BUILDS_SOFTWARE = _words(r"software", r"embedded", r"firmware", r"develop\w*")
 
 def category_by_title(title):
-    return strict_category(title, "Production Support" if _OPERATIONS_TITLE.search(title) else "Full Stack")
+    operations = _OPERATIONS_TITLE.search(title) and not _BUILDS_SOFTWARE.search(title)
+    return strict_category(title, "Production Support" if operations else "Full Stack")
 
 def worth_opening(r):
     """False if a job's title alone already rules it out."""
@@ -1280,6 +1286,7 @@ class Budget:
     def __init__(self):
         self.started = time.time()
         self.credit  = None
+        self.first   = None        # the credit before the first search
         self.stop    = None        # why searching stopped, once it has
 
     def ok(self):
@@ -1295,6 +1302,13 @@ class Budget:
         except ApifyTokenError as e:      # token revoked mid-run
             self.stop = str(e)
             return False
+        if self.credit is not None:
+            # Apify counts a search only some minutes after it: on 2026-12-26 a
+            # run told to keep $1.40 went on to $1.05. So count along.
+            spent = sum(SPENT)
+            if self.first is None:
+                self.first = self.credit + spent
+            self.credit = min(self.credit, self.first - spent)
         if self.credit is not None and self.credit < CREDIT_RESERVE_USD:
             self.stop = f"Apify credit is down to ${self.credit:.2f} (keeping ${CREDIT_RESERVE_USD:.2f})"
             return False

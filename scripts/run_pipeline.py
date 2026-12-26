@@ -76,18 +76,15 @@ def main():
     # 1. Search for new jobs
     print("\n[1/3]  Searching for new jobs...")
     token_error = None
+    before = {j["id"] for j in search_jobs.load_existing_jobs()}
     try:
-        new_jobs = search_jobs.main()
+        search_jobs.main()
     except search_jobs.ApifyTokenError as e:
         token_error = e
         print(f"\n  ❌  {e}")
-        new_jobs = []
     except Exception:
-        # search_jobs saves after every bucket; jobs it saved before the crash
-        # are picked up below as "missing PDF" and still get resumes + sync.
         traceback.print_exc()
         print("  ⚠  Search stopped on an error; carrying on with the jobs saved so far")
-        new_jobs = []
 
     # 2. Find existing Not Applied jobs whose PDF is missing (e.g. after AI upgrade)
     jobs_file  = os.path.join(os.path.dirname(os.path.dirname(__file__)),
@@ -97,6 +94,10 @@ def main():
 
     with open(jobs_file) as f:
         all_jobs = json.load(f)
+
+    # The search saves as it goes, so an error or a dead Apify token doesn't
+    # cost the jobs it had found by then.
+    new_jobs = [j for j in all_jobs if j["id"] not in before]
 
     # Status/category come from Supabase (git's copy is stale), and this also
     # picks up jobs added via the dashboard that never reached jobs.json.
