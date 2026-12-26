@@ -718,12 +718,18 @@ class ForbiddenNames:
 
     def find(self, *parts):
         """The forbidden names in these texts, each with a few words around it."""
-        rules = [rx for rx, _ in self.blocked] + [r for rx in self.limited for r, _ in self._as_an_employer(rx)]
-        out = []
-        for text in parts:
-            text = re.sub(r"</?b>", "", text)
-            out += [text[max(0, m.start() - 25): m.end() + 25].strip() for rx in rules for m in re.finditer(rx, text)]
-        return out
+        return self._where([rx for rx, _ in self.blocked]
+                           + [r for rx in self.limited for r, _ in self._as_an_employer(rx)], parts)
+
+    def to_rewrite(self, *parts):
+        """The same, plus what an answer says about "the company": that is the ad
+        talking about itself ("shaping the roadmap of the company's AI products")."""
+        return self.find(*parts) + self._where([r"(?i)\b(?:the|this|hiring) company\b"], parts)
+
+    @staticmethod
+    def _where(rules, parts):
+        texts = [re.sub(r"</?b>", "", t) for t in parts]
+        return [t[max(0, m.start() - 25): m.end() + 25].strip() for t in texts for rx in rules for m in re.finditer(rx, t)]
 
     def take_out(self, text):
         """The same text without the names, still readable."""
@@ -761,9 +767,10 @@ class ForbiddenNames:
 
 
 def _rewrite_note(names_found):
-    return ("\n\nYOUR LAST ANSWER WAS REJECTED because it names a company it must not name: "
+    return ("\n\nYOUR LAST ANSWER WAS REJECTED because it describes work at a company where he never worked: "
             + "; ".join(f'"…{n}…"' for n in names_found[:4])
-            + ". Write the whole JSON again. Describe that work in general terms, as work done at HCL Technologies.")
+            + ". Write the whole JSON again. Never name that company, its products or its teams, and never write "
+              "\"the company\". Describe comparable work in general terms, as done at HCL Technologies.")
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1364,7 +1371,7 @@ Return ONLY the JSON object — no markdown fences, no commentary."""
             bullets  = data["bullets"]
             skills   = data["skills"]
             projects = [(p["title"], p["bullets"]) for p in data["projects"]]
-            found = names.find(*bullets, *skills, *(t for title_, bl in projects for t in (title_, *bl)))
+            found = names.to_rewrite(*bullets, *skills, *(t for title_, bl in projects for t in (title_, *bl)))
             if found and attempt < retry:
                 note = _rewrite_note(found)
                 continue
@@ -1528,7 +1535,7 @@ Return ONLY this JSON (no markdown fences):
                 raise KeyError("wrong bullet counts")
             lists = ("current", "hcl_java", "hcl_prod")
             texts = [b for k in lists for b in out[k]] + out["skills"] + [t for p in out["projects"] for t in (p[0], *p[1])]
-            found = names.find(*texts)
+            found = names.to_rewrite(*texts)
             if found and attempt < retry:
                 note = _rewrite_note(found)
                 continue
