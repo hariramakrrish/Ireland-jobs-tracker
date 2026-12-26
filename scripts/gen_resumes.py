@@ -713,8 +713,9 @@ class ForbiddenNames:
     def _as_an_employer(rx):
         return [(rf"{_ARTICLE}{rx}['’]s\b", "the company's"),
                 (rf"\b((?i:at|inside|join|joined|joining|across|within|throughout)\s+){rx}(?=\s*(?:$|[.,;:!?)])|\s+{_JOINING_WORD})", r"\1the company"),
-                (rf"{rx}\s+(?=(?i:products|product (?:teams?|engineering)|teams?|business units?|customers?|clients?|engineering|engineers?|portfolio|"
-                 r"employees|staff|stakeholders?|partners?|offices?)\b)", "")]
+                (rf"\b((?i:internal)\s+){rx}\s+(?=[A-Za-z])", r"\1"),
+                (rf"{rx}\s+(?=(?i:products|product (?:teams?|engineering)|(?:service )?teams?|business units?|customers?|clients?|engineering|engineers?|portfolio|"
+                 r"employees|staff|stakeholders?|partners?|offices?|technicians?|data cent(?:er|re)s?)\b)", "")]
 
     def find(self, *parts):
         """The forbidden names in these texts, each with a few words around it."""
@@ -771,6 +772,62 @@ def _rewrite_note(names_found):
             + "; ".join(f'"…{n}…"' for n in names_found[:4])
             + ". Write the whole JSON again. Never name that company, its products or its teams, and never write "
               "\"the company\". Describe comparable work in general terms, as done at HCL Technologies.")
+
+
+_SECOND_LOOK = """You check a resume before it goes to {company}.
+
+The candidate has NEVER worked at {company}. All of this was done at HCL Technologies, an IT services firm, for banks and other enterprise clients, or in his own projects.
+
+Read each line as a recruiter at {company} would. A line is WRONG if it reads as work done inside {company}:
+- building, running, testing, supporting or improving one of {company}'s own products, services, platforms, data centres or internal tools, even when the line doesn't name {company}
+- contributing to an open-source project that {company} runs
+- working with, or being trained by, {company}'s teams, engineers or technicians
+- selling {company}'s products or supporting {company}'s customers
+- a title with a remark such as "({company} context)"
+Wrong at Amazon: "Contributed to a new AWS Simple Email Service backend", "Reviewed code within the Direct Connect service", "Automated deployments for the European Sovereign Cloud", "Shipped new DynamoDB features".
+
+A line is FINE if he only uses {company}'s products as any customer does, or if it is general work.
+Fine at Amazon: "Deployed Docker containers to AWS EC2", "Processed files in S3 with Lambda", "Monitored services with CloudWatch", "Built a high-volume email delivery service in Java".
+
+Rewrite every WRONG line: the same kind of work, the same skills, about the same length, in general terms that no longer point to {company}'s own product ("Reviewed code for a private network connectivity service"). Never write "{company}" or "the company" in it. Keep the <b> tags. Leave out every line that is fine.
+
+LINES:
+{lines}
+
+Answer with JSON only: {{"rewrite": [{{"line": 3, "text": "the new line"}}]}}, or {{"rewrite": []}} if every line is fine."""
+
+
+def _second_look(client, company, bullets, projects):
+    """For Amazon, MongoDB and the like. Their names are also skills, so ForbiddenNames can't tell
+    "deployed to AWS" from "built a new AWS service", and "within the Direct Connect service" names
+    no company at all. The model reads its answer again and rewrites the lines only an insider
+    could have written. If that fails, the answer stays as it is."""
+    lines = [*bullets, *(t for title, bl in projects for t in (title, *bl))]
+    prompt = _SECOND_LOOK.format(company=company, lines="\n".join(f"{n}. {t}" for n, t in enumerate(lines, 1)))
+    for attempt in range(2):
+        try:
+            response = client.models.generate_content(
+                model="gemini-2.5-flash-lite",
+                contents=prompt,
+                config=_genai_types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2),
+            )
+            changed = 0
+            for fix in json.loads(response.text or "")["rewrite"]:
+                n, new = fix["line"], fix["text"]
+                if (isinstance(n, int) and 1 <= n <= len(lines) and isinstance(new, str)
+                        and 0 < len(new.strip()) <= 2 * len(lines[n - 1]) + 60):
+                    lines[n - 1] = new.strip() if new.count("<b>") == new.count("</b>") else re.sub(r"</?b>", "", new).strip()
+                    changed += 1
+            if changed:
+                print(f"     second look: {changed} line(s) put in general terms")
+            break
+        except Exception as e:
+            if attempt:
+                print(f"  ⚠  second look skipped: {str(e)[:120]}")
+            elif "PerDay" not in str(e):
+                time.sleep(20 if "RESOURCE_EXHAUSTED" in str(e) else 2)
+    rest = iter(lines)
+    return [next(rest) for _ in bullets], [(next(rest), [next(rest) for _ in bl]) for _, bl in projects]
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1371,6 +1428,8 @@ Return ONLY the JSON object — no markdown fences, no commentary."""
             bullets  = data["bullets"]
             skills   = data["skills"]
             projects = [(p["title"], p["bullets"]) for p in data["projects"]]
+            if names.limited:
+                bullets, projects = _second_look(client, company, bullets, projects)
             found = names.to_rewrite(*bullets, *skills, *(t for title_, bl in projects for t in (title_, *bl)))
             if found and attempt < retry:
                 note = _rewrite_note(found)
