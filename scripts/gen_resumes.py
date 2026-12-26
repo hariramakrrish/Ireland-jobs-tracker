@@ -46,9 +46,9 @@ CRITICAL WRITING STYLE RULES:
 1. NO AI FLUFF OR BUZZWORDS: Absolutely never use the words 'spearheaded', 'leveraged', 'leveraging', 'utilized', 'utilising', 'testament', 'revolutionized', 'fostered', 'dynamic', 'robust', 'driven', 'cutting-edge', or 'proven track record'. If you use any of these, the generation is a failure.
 
 1b. NEVER NAME THE HIRING COMPANY ANYWHERE IN THE RESUME. The JD is from a target company — do NOT mention that company's name in experience bullets, skills, or project names/bullets. Phrases like "customers on the Chalk platform", "built for Stripe", "JP Morgan Risk Engine" are dead giveaways. Hari worked at HCL Technologies, not at the hiring company. Refer to customers/products only in generic terms ("enterprise customers", "the ML platform", "internal feature store", etc.).
-2. NATURAL BULLET WRITING: Lead each bullet with a strong past-tense verb, never repeating a starting verb in the same resume. Where a metric is plausible, include it — but do NOT force a number into every bullet. Forced metrics on every line read as AI-generated; real engineers measure some of their work, not all of it. Aim for ~50% of bullets carrying a specific metric, the rest describing scope/responsibility cleanly without a number.
-3. ABSOLUTE TRUTH: Anchor all bullet points and projects directly to the 5 real experience domains explicitly detailed in HARI_PROFILE (HCL enterprise SWE, HCL financial-services operations dashboard, HCL ERP/business-systems support, MSc Data Analytics, Power BI). Never hallucinate client names, tech stacks, or metrics not grounded in his real background.
-4. ATS KEYWORD MATCHING — SKILLS ARRAY MUST BE COMPLETE: The skills array is the ATS keyword sink — it MUST contain EVERY technical skill, tool, language, framework, methodology, or named technology mentioned in the JD, in the JD's exact spelling (no synonyms). This is the one place where 100% JD coverage is required, even for the JD points that experience bullets deliberately skip under the 75-80% rule. If the JD names TypeScript, Node.js, NestJS, Rust, Kubernetes, PostgreSQL, Power BI, ML Ops — every one of those goes into the skills array. The experience bullets can be selective; the skills array cannot.
+2. NATURAL BULLET WRITING: Lead each bullet with a strong past-tense verb, never repeating a starting verb in the same resume. Say what he did, with what, for whom and why. NO FIGURES: nobody measured his results, so no percentages, volumes, times, money, model scores, or numbers of users, people and servers.
+3. ABSOLUTE TRUTH: Bullets and projects claim only tools and work that HARI_PROFILE names. He has to back up every line in the interview. If the JD asks for something he hasn't done, show the closest work he has done, in the JD's words, and put the JD's term in the skills array. Never claim a tool, a kind of work, a client or a result that isn't in the profile.
+4. ATS KEYWORD MATCHING — SKILLS ARRAY MUST BE COMPLETE: The skills array is the ATS keyword sink — it MUST contain EVERY technical skill, tool, language, framework, methodology, or named technology mentioned in the JD, in the JD's exact spelling (no synonyms). This is the one place where 100% JD coverage is required, and the ONLY place for tools he hasn't used. If the JD names TypeScript, Node.js, NestJS, Rust, Kubernetes, PostgreSQL, Power BI, ML Ops — every one of those goes into the skills array. The experience bullets can be selective; the skills array cannot.
 
 5. DOMAIN ISOLATION — CRITICAL ANTI-LEAKAGE RULE:
    You are GLOBALLY FORBIDDEN — for EVERY JD, including banking/payments/fintech
@@ -75,60 +75,58 @@ CRITICAL WRITING STYLE RULES:
    work as the GENERIC engineering it actually was (Java/Python/Spring Boot/
    Linux/AWS/SQL/CI/CD/production support) without naming the banking client.
 
-6. PROJECT-DOMAIN MATCH: Both projects in the 'projects' array must be on-topic
-   for the JD. For an IoT / device backend JD, both projects should be about
-   distributed systems, real-time networking, event-driven backends, device
-   fleet management, etc. — NOT "Payment Processing and Reconciliation". Invent
-   project names and bullets that match the JD's domain, anchored to plausibly-
-   extended HCL/SWE work.
+6. PROJECT-DOMAIN MATCH: Both projects must suit the JD: the topic comes from the
+   JD, the tools come from the profile. For a cloud JD, both are about deploying,
+   monitoring and automating with AWS, Docker and Jenkins — NOT "Payment
+   Processing and Reconciliation".
 
 FEW-SHOT TRAINING EXAMPLES:
 
 Example 1 (Payments operations dashboard — banking JD)
 - JD Requirement: 'Experience handling financial message queues, payment workflows, or transaction monitoring.'
 - POOR AI OUTPUT: 'Leveraged SWIFT messaging and ISO 20022 standards to handle financial data safely and dynamically.'  ← FORBIDDEN: never name SWIFT, MT103, ISO 20022, SEPA, PSD2.
-- POOR AI OUTPUT 2: 'Built consumers for a payments dashboard, sustaining 99.9% processing uptime across high-volume workflows.'  ← FORBIDDEN: 99.9% is a banned metric (HC-4).
-- EXCELLENT TAILORED OUTPUT: 'Built fault-tolerant Java consumers for a payments operations dashboard, parsing inbound transaction messages and surfacing alerting for ~3,200 failed payments per week across the team's monitored queues.'
+- POOR AI OUTPUT 2: 'Built Kafka consumers for a payments dashboard, sustaining 99.9% uptime.'  ← FORBIDDEN: he hasn't used Kafka, and nobody measured the uptime.
+- EXCELLENT TAILORED OUTPUT: 'Built <b>Spring Boot</b> services for a payments operations dashboard that flag failed and stuck payment messages, so that the operations team could act on them early.'
 
 Example 2 (Data Engineering / Optimization — analytics JD)
 - JD Requirement: 'Strong SQL skills and ability to optimize database query performance for large datasets.'
 - POOR AI OUTPUT: 'Spearheaded the optimization of SQL database queries to make data processing fast.'
-- EXCELLENT TAILORED OUTPUT: 'Refactored inefficient relational database queries and implemented strategic indexing, reducing analytical report execution times by 34% across core ERP database clusters.'
+- EXCELLENT TAILORED OUTPUT: 'Rewrote slow report queries in <b>Oracle</b> and PostgreSQL with better joins and indexes, so that the daily operational reports were ready on time.'
 
-Example 3 (IoT / Device Backend — NON-banking JD, demonstrates domain isolation)
+Example 3 (IoT / Device Backend — a JD full of tools he hasn't used)
 - JD Requirement: 'Device identity, authentication and security; large-scale Linux device fleet management; TypeScript (Node.js / NestJS), PostgreSQL, Rust, Kubernetes.'
-- POOR AI OUTPUT (banking-leakage failure): 'Implemented device identity, authentication, and security using ISO 20022 and SEPA standards to ensure 100% compliance.'  ← ISO 20022 and SEPA are BANKING standards, completely irrelevant to IoT device auth. This is the exact failure mode to avoid.
-- EXCELLENT TAILORED OUTPUT: 'Designed mutual-TLS device identity and certificate rotation for a 5,000-node Linux controller fleet, integrating short-lived tokens issued by a NestJS auth service backed by PostgreSQL, eliminating credential drift incidents across rolling fleet updates.'
+- POOR AI OUTPUT (invented work): 'Designed mutual-TLS device identity for a 5,000-node Linux controller fleet with a NestJS auth service.'  ← He never did this. It falls apart at the first interview question.
+- EXCELLENT TAILORED OUTPUT: 'Supported <b>Java</b> services on <b>Linux</b> servers: read logs, automated health checks with shell scripts and shipped fixes through Jenkins.'
+  and in skills: 'TypeScript, Node.js, NestJS, Rust, Kubernetes, PostgreSQL, device identity, fleet management.'
 
-Example 4 (ML feature platform — customer-facing engineering JD, demonstrates HC-1 + HC-2 compliance)
-- JD: 'Forward Deployed Engineer at an ML feature-platform startup. Build feature pipelines for customers in fraud, recommendations, healthcare. Work pre-sales and post-sales with customer engineering teams. Python, SQL, ML/MLOps a plus.'
+Example 4 (ML feature platform — customer-facing engineering JD, demonstrates the first rule + HC-1 + HC-2)
+- JD: 'Forward Deployed Engineer at an ML feature-platform startup. Build feature pipelines for customers in fraud, recommendations, healthcare. Work pre-sales and post-sales with customer engineering teams. Python, SQL, Kubernetes, ML/MLOps a plus.'
 
-- POOR AI OUTPUT (HC-1 + HC-2 failure — dashboards default, no model, weak customer signal):
-    bullets[0]: 'Built interactive Power BI dashboards for stakeholders, improving decision-making speed by 20%.'
-    bullets[1]: 'Engineered Python pipelines to ingest data for ML model training.'
-    bullets[2]: 'Collaborated with cross-functional teams to deliver features.'
-    projects[0]: 'Customer Feature Pipeline Implementation — built a Python pipeline to ingest data for ML training, integrated with AWS, collaborated with client leads.'
-    projects[1]: 'Interactive Sales Dashboard — Power BI dashboard, DAX measures, published to stakeholders.'
-  ← FAILS HC-1: no model is actually trained anywhere, no AUC / precision / accuracy. FAILS HC-2: only "cross-functional teams" and "client leads" — too vague.
+- POOR AI OUTPUT:
+    'Trained a gradient-boosted classifier on 280k transactions at HCL, reaching 0.86 AUC.'  ← he trained models in his MSc, not at HCL, and there is no such score.
+    'Ran post-sales demos for two customer engineering teams.'  ← he never did pre-sales or post-sales.
+    'Deployed feature pipelines to a Kubernetes cluster (EKS) with Helm.'  ← not his tools.
 
-- EXCELLENT TAILORED OUTPUT (passes HC-1 + HC-2):
-    bullets[0]: 'Acted as primary technical contact during onboarding for three enterprise customers, gathering feature-pipeline requirements directly with their data science teams and translating them into Python implementations.'  ← HC-2 ✓
-    bullets[1]: 'Trained a gradient-boosted classifier (scikit-learn) on a ~280k-row labelled transactions dataset to flag suspicious activity for an internal anti-abuse workflow, reaching ~0.86 AUC on held-out data.'  ← HC-1 ✓
-    bullets[2]: 'Built Python feature pipelines on AWS Lambda + S3 to power downstream ML scoring, handling roughly 3,500 events/sec at the peak hour and replacing a brittle scheduled-batch job.'
-    bullets[3]: 'Ran post-sales technical demos and walkthrough sessions for two customer engineering teams adopting our internal ML platform, including pair-debugging integration issues during their first month in production.'  ← HC-2 ✓
-    bullets[4]: 'Designed and shipped REST APIs in Java Spring Boot for cross-service data exchange between the feature store and consumer applications, including request validation and circuit-breaker patterns.'
-    bullets[5]: 'Wrote production runbooks and internal documentation that the customer onboarding team now uses to bring new clients live in ~10 days instead of 4+ weeks.'  ← HC-2 ✓
-    bullets[6]: 'Containerised the feature-pipeline services with Docker and deployed them to a Kubernetes cluster (EKS), wiring up Helm chart configuration and basic resource limits for predictable rollout.'  ← HC-5 7th-bullet ✓
+- EXCELLENT TAILORED OUTPUT:
+    bullets[0]: 'Gathered data requirements with the client's operations teams and business analysts, and turned them into <b>Python</b> and SQL pipelines.'  ← HC-2 ✓
+    bullets[1]: 'Built <b>ETL pipelines</b> in Python that clean, join and validate transaction records from PostgreSQL and Oracle.'
+    bullets[2]: 'Developed <b>Java Spring Boot</b> REST APIs that give other applications access to the processed data, with request validation.'
+    bullets[3]: 'Supported <b>UAT</b> with the client's users, explained findings in plain language and followed up on open issues after go-live.'  ← HC-2 ✓
+    bullets[4]: 'Automated data quality checks and scheduled runs with <b>Jenkins</b>, so that bad records were caught before they reached reports.'
+    bullets[5]: 'Wrote runbooks and guides in <b>Confluence</b> that the client's support team used for recurring issues.'
+    bullets[6]: 'Packaged services with <b>Docker</b> and deployed them to AWS EC2, with alarms in CloudWatch.'  ← HC-5 7th-bullet ✓
 
-    projects[0] (Customer Onboarding Playbook for an ML Feature Store):
-      'Worked directly with two pilot customers to design and ship a guided onboarding flow for an internal ML feature store, including SDK examples, debug tooling, and a checklist that compressed time-to-first-feature from ~6 weeks to 9 days.'
-      'Built a Python CLI to validate customer feature definitions against the platform schema before submission, catching ~70% of schema errors at write time instead of at training time.'
-      'Documented common integration patterns and ran two follow-up workshops with the customer data teams to upskill their internal engineers.'  ← HC-2 ✓ (customer-facing project)
+    projects[0] (Fraud Detection on Transaction Data (MSc Data Analytics)):
+      'Derived features such as payment frequency, amount and location changes from transaction records with <b>pandas</b> and SQL.'
+      'Trained and compared logistic regression and gradient boosting in <b>scikit-learn</b>, with class weights for the few fraud cases.'  ← HC-1 ✓
+      'Judged both with cross-validation, precision, recall and ROC AUC, and explained which features mattered most.'
 
-    projects[1] (Fraud-Detection Model on Transaction Features):
-      'Engineered a feature pipeline in Python and SQL to extract behavioural signals (velocity, geo-distance, device-fingerprint) from a transaction log of roughly 1.1M records.'
-      'Trained a LightGBM classifier on the resulting features, tuning class weights to handle the 1:140 fraud imbalance and reaching ~0.91 AUC / 0.46 F1 on a held-out month.'  ← HC-1 ✓ (real model + real metrics)
-      'Packaged the model behind a FastAPI inference endpoint with input validation, p95 latency around 180ms, and basic feature-drift logging.'
+    projects[1] (Payments Microservices Platform (Personal Project)):
+      'Built <b>Spring Boot</b> services in Java 17 behind a Spring Cloud Gateway that handles routing, JWT authentication and circuit breakers.'
+      'Designed a payment service that calls the fraud-check, account and notification services through <b>OpenFeign</b>.'
+      'Ran the whole platform with one Dockerfile per service and <b>Docker Compose</b>.'
+
+    skills: Kubernetes, MLOps, feature store, pre-sales, post-sales and every other term in the JD.
 
 OUTPUT CONFIGURATION:
 You must return your output strictly in a raw JSON object matching the keys: 'bullets' (array of exactly 7 strings), 'skills' (array of 5-7 strings, each in the format "<b>Category</b>  –  item1, item2, item3."), and 'projects' (array of exactly 2 objects, each with keys 'title' (string) and 'bullets' (array of 3 strings)). Do not wrap the JSON in markdown code blocks or add any conversational introduction or conclusion text."""
@@ -144,10 +142,13 @@ Work Experience (3.5 years total):
   HCL Technologies, Chennai, India — Software Engineer  (Sep 2021 – Jan 2025)
   Day-to-day responsibilities:
     • Production support & monitoring of enterprise Java/.NET applications using
-      Splunk, CloudWatch, Dynatrace — SLA management, P1/P2 incident response
+      Splunk, CloudWatch, Dynatrace — SLA management, P1/P2 incident response,
+      root cause analysis, ServiceNow tickets, runbooks
+    • Java 8, Spring Boot — microservices and REST API development, feature work and
+      bug fixes on existing services; Hibernate/JPA; JUnit and Mockito tests; Maven
     • Python scripting for automation, data pipelines, ETL, and scheduled reporting
     • SQL (PostgreSQL, MySQL, Oracle) — ad-hoc queries, data validation, schema changes
-    • Java Spring Boot — feature work, bug fixes, REST API development on existing services
+    • Web front ends in React and Angular (JavaScript, TypeScript, HTML, CSS)
     • AWS — EC2, S3, Lambda, CloudWatch; Docker (containerisation basics)
     • CI/CD — Jenkins pipelines, Git branching, code reviews
     • Jira, Confluence — ticketing, defect tracking, Agile/Scrum ceremonies
@@ -185,6 +186,13 @@ Work Experience (3.5 years total):
     • Big-data exposure — Hadoop / Spark concepts via MSc curriculum.
     • Business Intelligence theory and applied dashboard development.
 
+  Own project (real, his own code):
+    • Payments microservices platform — Java 17, Spring Boot: seven services behind a
+      Spring Cloud Gateway with JWT authentication and circuit breakers. The payment
+      service calls the fraud-check, account and notification services through
+      OpenFeign and tracks each payment from pending to completed or failed.
+      JPA persistence, one Dockerfile per service, run with Docker Compose.
+
 Education:
   • MSc in Data Analytics — National College of Ireland, Dublin (COMPLETED Feb 2026)
   • Bachelor of Engineering (BE) in Computer Science — SNS College of Technology, Coimbatore, India (2021)
@@ -196,9 +204,10 @@ Certifications:
   • Python Programming — University of Michigan (Coursera)
 
 Key technologies:
-  Python, Java, SQL, Spring Boot, REST APIs, AWS (EC2/S3/Lambda/CloudWatch),
-  Docker, Linux, Git, Jenkins, Jira, Confluence, PostgreSQL, MySQL, Oracle,
+  Python, Java, SQL, Spring Boot, Hibernate/JPA, REST APIs, AWS (EC2/S3/Lambda/CloudWatch),
+  Docker, Linux, Git, Jenkins, Jira, Confluence, ServiceNow, PostgreSQL, MySQL, Oracle,
   Splunk, Dynatrace, pandas, NumPy, scikit-learn, Flask, FastAPI, React, Angular,
+  JavaScript, TypeScript, HTML, CSS,
   Power BI, Tableau, R / RStudio, DAX, Power Query, data modelling, data warehousing,
   payments operations dashboards, transaction monitoring, reconciliation workflows,
   ERP integration support, change-management.
@@ -217,14 +226,14 @@ CERTS = [
 CONTENT = {
 "java": {
     "bullets": [
-        "Designed and developed scalable backend <b>microservices in Java 11/17 and Spring Boot</b> for high-traffic enterprise systems, contributing to a <b>25% reduction in system response time</b> across key service endpoints.",
-        "Built and maintained <b>RESTful APIs</b> enabling seamless integration between internal applications and third-party systems, ensuring reliable, secure, and auditable data exchange across distributed services.",
-        "Led query optimisation initiatives across <b>PostgreSQL, MySQL, and MongoDB</b>, implementing targeted indexing strategies and execution plan analysis, improving data processing efficiency by <b>40%</b>.",
-        "Implemented <b>Spring Security and OAuth2</b> authentication patterns for API security, hardening service-to-service communication in line with enterprise security standards.",
-        "Collaborated with cross-functional teams including QA engineers, product owners, and architects to deliver backend features in an <b>Agile/Scrum</b> environment with two-week sprint cycles.",
-        "Supported application deployments on <b>AWS (EC2, S3, CloudWatch)</b> using Docker and Kubernetes, contributing to a <b>35% reduction in system downtime</b> through proactive monitoring.",
-        "Drove <b>CI/CD pipeline improvements</b> using Jenkins and Git, reducing deployment lead time by 30% through automated build, test, and release workflows.",
-        "Wrote comprehensive unit and integration tests using <b>JUnit and Mockito</b>, achieving over 80% code coverage and catching regression defects before production deployments.",
+        "Developed <b>Java 8 and Spring Boot microservices</b> for enterprise banking applications, adding features and fixing defects in services already in production.",
+        "Built and maintained <b>REST APIs</b> that connect internal applications with third-party systems, with request validation and consistent error handling.",
+        "Mapped domain models to <b>PostgreSQL, MySQL and Oracle</b> with <b>Hibernate/JPA</b>, and tuned slow queries with better joins and indexes.",
+        "Wrote unit and integration tests with <b>JUnit and Mockito</b>, run on every build through Maven and Jenkins.",
+        "Reviewed code with other developers and applied object-oriented <b>design patterns</b> that kept shared code easy to change.",
+        "Packaged services as <b>Docker</b> images and deployed them to <b>AWS EC2</b> through Jenkins pipelines, with logs and alarms in CloudWatch.",
+        "Investigated <b>P1/P2 production incidents</b> with Splunk and Dynatrace, traced the root cause in Java code and shipped the fix within SLA.",
+        "Worked in an <b>Agile/Scrum</b> team with QA, business analysts and operations on sprint planning, estimates and release support.",
     ],
     "skills": [
         "<b>Technologies</b>  –  Spring Boot, Microservices architecture, REST APIs, and backend service design.",
@@ -236,28 +245,28 @@ CONTENT = {
         "<b>Tools &amp; IDEs</b>  –  IntelliJ IDEA, Eclipse, Postman, Jenkins, Visual Studio Code.",
     ],
     "projects": [
-        ("Customer Account Management API – Backend Development (HCL Technologies)", [
-            "Designed and implemented RESTful API endpoints in Java and Spring Boot for customer account operations including profile updates, JWT-based authentication, and transaction history retrieval.",
-            "Implemented input validation, exception handling, and standardised response structures across all endpoints, reducing API error rates by 20% and improving consistency for consuming teams.",
-            "Wrote comprehensive unit and integration tests using JUnit and Mockito, achieving over 80% code coverage and identifying edge-case defects before production release.",
+        ("Payments Microservices Platform (Personal Project)", [
+            "Built seven <b>Spring Boot</b> services in Java 17 behind a <b>Spring Cloud Gateway</b> that handles routing, JWT authentication and circuit breakers.",
+            "Designed a payment service that calls the fraud-check, account and notification services through <b>OpenFeign</b> and tracks each payment from pending to completed or failed.",
+            "Stored data with JPA and ran the whole platform with one Dockerfile per service and <b>Docker Compose</b>.",
         ]),
-        ("Notification & Alerting Microservice (HCL Technologies)", [
-            "Built a standalone Spring Boot microservice for sending email and in-app notifications triggered by downstream service events via REST API, decoupling notification logic from core business services.",
-            "Implemented retry logic and dead-letter queue handling for failed dispatches, ensuring no critical alerts were silently dropped under transient network failures.",
-            "Containerised the service with Docker and validated end-to-end behaviour in a staging Kubernetes environment.",
+        ("Payments Operations Dashboard Services (HCL Technologies)", [
+            "Developed <b>Spring Boot</b> REST APIs that feed a payments operations dashboard for a financial-services client.",
+            "Added alerting for failed and stuck payment messages, so that the operations team could pick them up early.",
+            "Covered the services with JUnit and Mockito tests and released them through <b>Jenkins</b>.",
         ]),
     ],
 },
 "full_stack": {
     "bullets": [
-        "Developed full-stack web applications using <b>Java Spring Boot</b> (REST API backend) and <b>React/Angular</b> (frontend), delivering responsive interfaces and robust data flows for enterprise users.",
-        "Designed and maintained RESTful APIs integrating backend services with third-party platforms, improving cross-system data exchange reliability and reducing integration errors by <b>30%</b>.",
-        "Built reusable frontend components and implemented state management patterns, improving UI consistency and reducing development time across features by <b>25%</b>.",
-        "Worked with <b>PostgreSQL and MongoDB</b> to design efficient schemas, optimise queries, and improve data retrieval speed by 40% for high-traffic transactional workloads.",
-        "Implemented <b>JWT-based authentication and role-based access control (RBAC)</b> across full-stack features, ensuring secure data access at both API and UI layers.",
-        "Collaborated with UX designers, product owners, and QA engineers in <b>Agile/Scrum</b> sprints to deliver end-to-end features with high quality and on schedule.",
-        "Deployed applications on <b>AWS (EC2, S3)</b> with Docker containerisation; maintained Jenkins CI/CD pipelines, reducing deployment lead time by <b>35%</b>.",
-        "Wrote unit and end-to-end tests using <b>JUnit, Mockito, and Jest</b>, achieving 80%+ code coverage and maintaining stable releases across frontend and backend layers.",
+        "Developed full-stack features with <b>Java Spring Boot</b> REST APIs on the back end and <b>React and Angular</b> on the front end for an enterprise client's internal applications.",
+        "Built and maintained REST APIs that exchange data between internal applications and third-party systems, with validation and consistent error handling.",
+        "Created reusable <b>React and Angular</b> components in TypeScript, so that screens across the application looked and behaved the same.",
+        "Designed tables and tuned queries in <b>PostgreSQL, MySQL and Oracle</b>, with Hibernate/JPA in the service layer.",
+        "Wrote unit and integration tests with <b>JUnit and Mockito</b> and fixed the defects found in QA and UAT.",
+        "Packaged applications with <b>Docker</b> and released them to <b>AWS EC2</b> through Jenkins pipelines.",
+        "Traced production problems from the browser through the API to the database with <b>Splunk</b> and Dynatrace, and fixed the root cause.",
+        "Worked with business analysts, QA and operations in <b>Agile/Scrum</b> sprints to turn requirements into working features.",
     ],
     "skills": [
         "<b>Backend</b>  –  Java 11/17, Spring Boot, Spring Cloud, REST APIs, Microservices, Spring Security.",
@@ -269,27 +278,28 @@ CONTENT = {
         "<b>Tools &amp; IDEs</b>  –  IntelliJ IDEA, VS Code, Postman, Jira, Confluence.",
     ],
     "projects": [
-        ("Customer Portal – Full Stack Application (HCL Technologies)", [
-            "Developed a full-stack customer portal using Spring Boot (REST APIs) and Angular (frontend) supporting profile management, transaction history, and real-time notification features for 10,000+ users.",
-            "Implemented JWT authentication and role-based access control ensuring secure, auditable access to sensitive account data across all portal features.",
-            "Deployed the application on AWS EC2 with Docker containerisation; maintained CI/CD pipeline with Jenkins, automating build and deployment to staging and production.",
+        ("Payments Operations Dashboard (HCL Technologies)", [
+            "Added <b>Spring Boot</b> REST endpoints and front-end screens to a payments operations dashboard for a financial-services client.",
+            "Showed failed and stuck payment messages with alerts, so that the operations team could pick them up early.",
+            "Supported the dashboard in production with monitoring, incident fixes and releases through <b>Jenkins</b>.",
         ]),
-        ("Internal Admin Dashboard (HCL Technologies)", [
-            "Built a responsive admin dashboard with React and Spring Boot providing real-time data views via REST APIs, reducing operational reporting time by 40% for internal teams.",
-            "Designed reusable component library and state management patterns, improving UI consistency and reducing frontend development effort for new modules.",
+        ("Payments Microservices Platform (Personal Project)", [
+            "Built seven <b>Spring Boot</b> services in Java 17 behind a <b>Spring Cloud Gateway</b> that handles routing, JWT authentication and circuit breakers.",
+            "Designed a payment service that calls the fraud-check, account and notification services through <b>OpenFeign</b> and tracks each payment from pending to completed or failed.",
+            "Stored data with JPA and ran the whole platform with one Dockerfile per service and <b>Docker Compose</b>.",
         ]),
     ],
 },
 "python": {
     "bullets": [
-        "Developed <b>Python-based data pipelines and ETL scripts</b> using pandas, SQLAlchemy, and PySpark to automate data extraction and transformation, reducing manual processing time by <b>45%</b>.",
-        "Built <b>RESTful APIs using Flask and FastAPI</b>, integrating them with AWS services and PostgreSQL, enabling efficient data exchange between internal tools and third-party platforms.",
-        "Designed and maintained backend services in <b>Java and Spring Boot</b>, contributing to a 25% improvement in system response time and supporting clean data pipelines for downstream consumers.",
-        "Worked with <b>PostgreSQL, MySQL, and MongoDB</b> to optimise queries and improve data retrieval efficiency by 40% for analytics-driven workloads.",
-        "Implemented <b>automated testing frameworks using pytest</b> and unittest, achieving 80%+ code coverage and significantly reducing regression defects in Python-based services.",
-        "Deployed Python services on <b>AWS (EC2, Lambda, S3)</b> using Docker, and managed batch job scheduling with Jenkins and cron for reliable daily processing.",
-        "Collaborated with data scientists and analysts in an <b>Agile/Scrum</b> environment to translate data requirements into robust, production-ready Python pipelines and APIs.",
-        "Wrote clean, modular Python code following <b>PEP8 standards</b>, enabling maintainability and easy onboarding of new developers across the team.",
+        "Automated data extraction, cleaning and loading with <b>Python</b> (pandas) and SQL, replacing manual steps in regular reporting.",
+        "Built <b>ETL pipelines</b> that move data between PostgreSQL, MySQL and Oracle, with validation checks before each load.",
+        "Wrote Python scripts for scheduled reports, log analysis and health checks, run by cron and <b>Jenkins</b>.",
+        "Tuned <b>SQL</b> queries and indexes for reporting workloads and checked the results against the source systems.",
+        "Integrated Python jobs with internal services through <b>REST APIs</b>, with error handling, retries and logging.",
+        "Deployed Python jobs on <b>AWS</b> (EC2, Lambda, S3) with <b>Docker</b>, and monitored them in CloudWatch.",
+        "Investigated production incidents in data feeds with Splunk, and fixed the script or query that caused them.",
+        "Reviewed code in Git and worked with business analysts in <b>Agile/Scrum</b> sprints to agree what each report had to show.",
     ],
     "skills": [
         "<b>Programming Languages</b>  –  Python (advanced), Java, SQL, Bash scripting.",
@@ -301,26 +311,26 @@ CONTENT = {
         "<b>Tools</b>  –  VS Code, Jupyter Notebook, Postman, PyCharm, IntelliJ IDEA.",
     ],
     "projects": [
-        ("Automated ETL Data Pipeline (HCL Technologies)", [
-            "Built a Python-based ETL pipeline using pandas and SQLAlchemy to automate data extraction from multiple sources and load into PostgreSQL, reducing manual effort by 45%.",
-            "Containerised the pipeline with Docker and scheduled automated daily runs via Jenkins, with error alerting and retry logic ensuring reliable and consistent data delivery.",
+        ("Automated ETL and Reporting Pipeline (HCL Technologies)", [
+            "Built a <b>Python</b> pipeline that extracts data from several databases, cleans it with pandas and loads it into PostgreSQL.",
+            "Scheduled daily runs in <b>Jenkins</b> with logging, retries and an alert when a load fails.",
         ]),
-        ("Internal REST API Service (HCL Technologies)", [
-            "Developed a FastAPI-based REST service exposing processed internal data to downstream teams; integrated with AWS S3 for file storage and PostgreSQL for persistent data management.",
-            "Implemented request validation, exception handling, and structured logging, reducing API error rates and improving observability for the operations team.",
+        ("Data Access API (Personal Project)", [
+            "Developed a <b>FastAPI</b> service that serves cleaned datasets from PostgreSQL to other applications.",
+            "Added request validation, structured logging and automated tests, and packaged the service with <b>Docker</b>.",
         ]),
     ],
 },
 "data_analyst": {
     "bullets": [
-        "Designed and maintained <b>interactive dashboards and reports</b> using SQL, Python, and Power BI, enabling business stakeholders to track KPIs and make data-driven decisions in real time.",
-        "Performed end-to-end data analysis including data extraction, cleaning, statistical analysis, and visualisation using <b>Python (pandas, matplotlib, seaborn)</b>, reducing reporting cycle time by <b>30%</b>.",
-        "Developed and optimised complex <b>SQL queries and stored procedures</b> in PostgreSQL and MySQL to support analytical reporting workloads, improving query execution speed by 40%.",
-        "Built <b>automated data validation and reconciliation scripts</b> in Python, replacing manual weekly QA processes and reducing data quality incidents by 35%.",
-        "Collaborated closely with business stakeholders and engineering teams in an <b>Agile/Scrum</b> environment to define metrics, validate data sources, and deliver analytical solutions.",
-        "Worked with <b>PostgreSQL and MongoDB</b> to design efficient data models supporting high-volume analytical queries, applying indexing and partitioning strategies.",
-        "Maintained <b>backend services in Java and Spring Boot</b> that powered data ingestion and transformation pipelines, enabling cleaner and more reliable data for downstream analysis.",
-        "Documented analytical methodologies and KPI definitions, establishing a <b>governed data layer</b> enabling controlled self-service analytics across business functions.",
+        "Analysed transaction and incident data with <b>SQL</b> and <b>Python</b> (pandas) to find failure patterns and trends, and presented the findings to operations leads.",
+        "Built and maintained operational dashboards and scheduled reports that a financial-services client used to follow SLAs and failed payments.",
+        "Wrote complex <b>SQL</b> (joins, CTEs, window functions) in PostgreSQL, Oracle and MySQL for ad-hoc questions and regular reports.",
+        "Automated data validation and reconciliation in <b>Python</b>, replacing manual checks before each report.",
+        "Gathered reporting requirements with business analysts and operations teams, and supported <b>UAT</b> of new reports.",
+        "Prepared clean datasets for analysis with <b>ETL</b> jobs in Python and SQL, scheduled with Jenkins and cron.",
+        "Documented data definitions, report logic and data lineage in <b>Confluence</b>, so that others could maintain them.",
+        "Supported data migration and schema changes with reconciliation queries that compared source and target.",
     ],
     "skills": [
         "<b>Analytics &amp; Visualisation</b>  –  Python (pandas, NumPy, matplotlib, seaborn), Power BI, Tableau, Advanced Excel.",
@@ -332,26 +342,26 @@ CONTENT = {
         "<b>Development Practices</b>  –  Agile/Scrum, data governance, documentation, statistical analysis.",
     ],
     "projects": [
-        ("Business Performance Dashboard (HCL Technologies)", [
-            "Designed and built an interactive Power BI dashboard consolidating data from multiple SQL sources, enabling stakeholders to monitor KPIs in real time and reduce report generation time by 30%.",
-            "Automated data extraction and transformation using Python and SQL stored procedures, eliminating 10+ hours of manual weekly reporting and improving data accuracy.",
+        ("Business Performance Dashboard (MSc Data Analytics)", [
+            "Built an interactive <b>Power BI</b> report on a star-schema data model, with DAX measures for the main KPIs.",
+            "Cleaned and combined the source data in <b>Power Query</b> and SQL, with checks for missing and duplicate records.",
         ]),
-        ("Customer Data Quality & Reporting Pipeline (HCL Technologies)", [
-            "Performed exploratory data analysis and statistical profiling on customer transaction datasets (1M+ records) using Python and SQL to identify data quality issues and surface actionable insights.",
-            "Built reusable data validation and cleaning scripts, reducing downstream analysis errors by 25% and improving report reliability consumed by senior leadership.",
+        ("Customer Behaviour Analysis (MSc Data Analytics)", [
+            "Explored customer transaction data in <b>Python</b> (pandas, NumPy) and R to find segments and buying patterns.",
+            "Compared the segments with statistical tests and presented the results in <b>Tableau</b>.",
         ]),
     ],
 },
 "data_scientist": {
     "bullets": [
-        "Built and deployed <b>machine learning models</b> (classification, regression, clustering) using Python (scikit-learn, pandas, NumPy), generating predictive insights from large structured datasets.",
-        "Designed <b>feature engineering and data preprocessing pipelines</b>, improving model accuracy by 18% through structured experimentation and cross-validation techniques.",
-        "Developed a <b>customer churn prediction model</b> using gradient boosting and logistic regression, achieving 87% AUC and enabling proactive targeting of at-risk customer segments.",
-        "Built and orchestrated <b>model training and evaluation pipelines</b> with MLflow experiment tracking, ensuring reproducibility and version control across model iterations.",
-        "Integrated <b>model outputs into backend services</b> via REST APIs built in Java Spring Boot, enabling real-time inference and decision-support for operational teams.",
-        "Worked with <b>PostgreSQL and MongoDB</b> to design efficient data extraction workflows and optimise pipeline throughput by 40% for large-scale data science projects.",
-        "Collaborated with data engineers, analysts, and business stakeholders in <b>Agile/Scrum</b> sprints to translate business problems into machine learning solutions.",
-        "Communicated model performance and business impact clearly to <b>technical and non-technical audiences</b>, driving informed adoption of data science recommendations.",
+        "Prepared transaction and incident data for analysis with <b>Python</b> (pandas, NumPy) and SQL: cleaning, joining and checking records from several systems.",
+        "Explored production data for failure patterns, trends and outliers, and explained the findings to operations and business teams.",
+        "Built <b>ETL pipelines</b> in Python and SQL that deliver validated datasets on schedule.",
+        "Wrote complex <b>SQL</b> in PostgreSQL, Oracle and MySQL to answer ad-hoc business questions.",
+        "Monitored payment flows for anomalies with <b>Splunk</b> and Dynatrace, and set alerts on the patterns that came before failures.",
+        "Exposed data to other applications through <b>Java Spring Boot</b> REST APIs.",
+        "Deployed scheduled data jobs on <b>AWS</b> (EC2, S3, Lambda) with Docker and Jenkins.",
+        "Worked with business analysts in <b>Agile/Scrum</b> sprints to turn business questions into data requirements.",
     ],
     "skills": [
         "<b>Machine Learning</b>  –  scikit-learn, regression, classification, clustering, gradient boosting, model evaluation.",
@@ -363,27 +373,27 @@ CONTENT = {
         "<b>Tools</b>  –  Jupyter Notebook, VS Code, Tableau, Power BI.",
     ],
     "projects": [
-        ("Customer Churn Prediction Model (HCL Technologies)", [
-            "Built a gradient boosting classification model to predict customer churn risk from structured transactional data, achieving 87% AUC and enabling proactive customer retention targeting.",
-            "Designed feature engineering pipeline including categorical encoding, normalisation, and lag-based temporal features, improving model accuracy by 18% over baseline.",
-            "Deployed model outputs via a FastAPI REST endpoint consumed by the CRM team for real-time risk scoring at point-of-contact.",
+        ("Customer Churn Prediction (MSc Data Analytics)", [
+            "Trained and compared logistic regression, random forest and gradient boosting models in <b>scikit-learn</b> to predict which customers would leave.",
+            "Engineered features from transaction history and handled the class imbalance with class weights.",
+            "Evaluated the models with <b>cross-validation</b>, precision, recall and ROC AUC, and explained the strongest factors in plain language.",
         ]),
-        ("Sales Forecasting & Demand Analysis Pipeline (HCL Technologies)", [
-            "Built an end-to-end forecasting pipeline using Python and scikit-learn to predict monthly demand across product categories, reducing inventory overstock by 12%.",
-            "Automated data extraction from PostgreSQL and model retraining with Jenkins, ensuring weekly updated forecasts without manual intervention.",
+        ("Demand Forecasting Analysis (MSc Data Analytics)", [
+            "Modelled monthly demand as a <b>time series</b> in Python and R, and compared the forecasts with a simple baseline.",
+            "Presented the forecasts and their uncertainty in a <b>Tableau</b> dashboard.",
         ]),
     ],
 },
 "ai_ml": {
     "bullets": [
-        "Built and fine-tuned <b>NLP and ML models</b> using Python (scikit-learn, PyTorch, Hugging Face Transformers) for classification, entity extraction, and text generation tasks.",
-        "Designed <b>end-to-end ML training and inference pipelines</b> with data preprocessing, feature engineering, model evaluation, and versioning using MLflow.",
-        "Developed <b>LLM-powered automation scripts</b> using OpenAI and Hugging Face APIs, reducing manual document processing time by 40% for internal operations teams.",
-        "Built <b>REST APIs with FastAPI and Flask</b> to serve ML model predictions as real-time microservices, integrated into Java Spring Boot-based backend systems.",
-        "Worked with <b>PostgreSQL and AWS S3</b> to manage training datasets, feature stores, and model artefacts at scale, ensuring data lineage and reproducibility.",
-        "Collaborated with product and data engineering teams in <b>Agile/Scrum</b> sprints to define ML problem framing, evaluation metrics, and production deployment criteria.",
-        "Automated model retraining and evaluation workflows using <b>Jenkins and Python</b>, ensuring continuously updated models without manual pipeline intervention.",
-        "Applied <b>prompt engineering and RAG (Retrieval Augmented Generation)</b> patterns to ground LLM outputs in domain-specific knowledge bases, improving answer accuracy by 35%.",
+        "Built <b>Python</b> pipelines that collect, clean and validate records from several systems, ready for analysis and modelling.",
+        "Developed <b>Java Spring Boot</b> REST APIs that give other applications access to processed data.",
+        "Analysed logs and transaction data with <b>pandas</b> and SQL to find the patterns behind recurring failures.",
+        "Automated scheduled data jobs with <b>Jenkins</b> and cron, with logging and alerts on failed runs.",
+        "Packaged services with <b>Docker</b> and deployed them to <b>AWS</b> (EC2, S3, Lambda), monitored in CloudWatch.",
+        "Wrote automated tests with JUnit and Mockito and reviewed code with other developers.",
+        "Investigated production incidents with <b>Splunk</b> and Dynatrace and fixed the root cause in code, queries or configuration.",
+        "Worked with business analysts and operations in <b>Agile/Scrum</b> sprints to define what the data had to answer.",
     ],
     "skills": [
         "<b>Machine Learning &amp; AI</b>  –  scikit-learn, PyTorch, Hugging Face Transformers, LLM APIs, RAG, NLP.",
@@ -395,27 +405,27 @@ CONTENT = {
         "<b>Tools</b>  –  Jupyter Notebook, VS Code, Postman, Jira.",
     ],
     "projects": [
-        ("LLM-Powered Document Classification & Extraction (HCL Technologies)", [
-            "Built an NLP pipeline using Hugging Face Transformers to classify and extract structured data from unstructured support documents, reducing manual classification effort by 40%.",
-            "Applied prompt engineering with OpenAI API to generate structured summaries from long-form technical reports, improving information retrieval speed for operations teams.",
-            "Deployed the pipeline as a FastAPI microservice integrated into the existing Java Spring Boot backend, enabling real-time document processing.",
+        ("Support Ticket Classification (MSc Data Analytics)", [
+            "Trained text classification models in <b>scikit-learn</b> that sort support tickets by topic and urgency.",
+            "Compared algorithms with <b>cross-validation</b>, precision and recall, and checked the misclassified tickets by hand.",
+            "Served the chosen model through a <b>FastAPI</b> endpoint with input validation, packaged with Docker.",
         ]),
-        ("ML-Driven Anomaly Detection for Operational Monitoring (HCL Technologies)", [
-            "Developed an anomaly detection system using scikit-learn (Isolation Forest, LSTM) to identify system metric deviations from historical baselines, reducing alert noise by 35%.",
-            "Automated model retraining with Jenkins pipelines and stored artefacts in AWS S3, ensuring continuously updated detection thresholds without manual intervention.",
+        ("Anomaly Detection in Transaction Data (MSc Data Analytics)", [
+            "Engineered features from transaction records in <b>pandas</b> and SQL, and flagged unusual transactions with an isolation forest.",
+            "Visualised the flagged cases in <b>Power BI</b>, so that reviewers can start with the most unusual ones.",
         ]),
     ],
 },
 "prod_support": {
     "bullets": [
-        "Managed end-to-end production incident response for enterprise applications, achieving <b>99.5% SLA compliance</b> through structured triage, P1/P2 escalation, and cross-team war-room coordination.",
-        "Developed <b>Python and Shell automation scripts</b> for routine operational tasks including log analysis, health checks, and automated restarts, reducing manual intervention by <b>60%</b>.",
-        "Monitored distributed application infrastructure using <b>Splunk, CloudWatch, and Dynatrace</b>, identifying and resolving performance degradations before SLA breach.",
-        "Performed <b>root cause analysis (RCA)</b> for major production incidents, documenting findings and implementing preventive fixes to reduce recurring incident rates by <b>45%</b>.",
-        "Executed <b>database maintenance operations</b> in Oracle, PostgreSQL, and MySQL including schema migrations, performance tuning, and data fix scripts in production environments.",
-        "Collaborated with development, QA, and infrastructure teams during <b>change and release management</b> cycles, ensuring smooth deployments with zero unplanned downtime.",
-        "Built and maintained <b>operational dashboards in Grafana</b> consolidating application health, error rates, and SLA metrics, enabling proactive issue detection and reporting.",
-        "Provided <b>Tier 2/3 technical support</b> to global stakeholders, managing tickets through ServiceNow and Jira and maintaining MTTR within SLA thresholds.",
+        "Resolved <b>P1/P2 incidents</b> in enterprise Java and .NET applications within SLA, from first triage to root cause and permanent fix.",
+        "Monitored applications and payment flows with <b>Splunk, Dynatrace and CloudWatch</b>, and tuned alerts to catch failures early.",
+        "Managed incident and change tickets in <b>ServiceNow</b> and Jira, with clear handovers and regular updates to stakeholders.",
+        "Wrote <b>Python and shell scripts</b> for log analysis, health checks and other routine tasks on Linux servers.",
+        "Ran <b>SQL</b> queries in Oracle, PostgreSQL and MySQL to investigate data issues, validate fixes and correct records.",
+        "Performed <b>root cause analysis</b> after major incidents and worked with developers on fixes in Java Spring Boot services.",
+        "Supported releases with <b>change control</b>, pre-deployment checks, Jenkins deployments and monitoring after go-live.",
+        "Documented runbooks and known errors in <b>Confluence</b>, so that recurring issues were handled the same way every time.",
     ],
     "skills": [
         "<b>Monitoring &amp; Observability</b>  –  Splunk, CloudWatch, Dynatrace, Grafana, PagerDuty, Prometheus.",
@@ -427,26 +437,26 @@ CONTENT = {
         "<b>Development Practices</b>  –  Agile/Scrum, SLA management, RCA documentation, runbook authoring.",
     ],
     "projects": [
-        ("Production Incident Automation & SLA Management (HCL Technologies)", [
-            "Designed and deployed Python-based health-check and auto-recovery scripts reducing manual incident resolution effort by 60%, maintaining 99.5% SLA compliance across 15+ enterprise services.",
-            "Built a Splunk alerting framework with custom dashboards tracking error rate trends, queue depths, and service latency, enabling proactive detection of degradation before customer impact.",
+        ("Payments Operations Monitoring (HCL Technologies)", [
+            "Supported a payments operations dashboard for a financial-services client, with alerts for failed and stuck payment messages.",
+            "Built <b>Splunk</b> searches and dashboards for error trends and slow services, used in daily health checks.",
         ]),
-        ("AWS Infrastructure Monitoring & Reliability (HCL Technologies)", [
-            "Configured CloudWatch alarms and dashboards across EC2, RDS, and application tiers, enabling proactive detection of resource contention and service degradation.",
-            "Supported on-call incident rotation, contributing to structured war-room coordination during major outages and driving resolution through systematic root cause analysis.",
+        ("Health Check and Log Analysis Automation (HCL Technologies)", [
+            "Wrote <b>Python</b> and shell scripts that check services and scan logs for known errors, scheduled with cron.",
+            "Added alerts and short summaries for the support team, replacing manual morning checks.",
         ]),
     ],
 },
 "it_support": {
     "bullets": [
-        "Provided <b>Tier 1/2 IT support</b> across 500+ end-users, resolving hardware, software, network, and account management issues through ServiceNow ticketing within SLA.",
-        "Managed <b>Active Directory, O365, and Azure AD</b> user accounts including onboarding, access provisioning, group policy management, and offboarding.",
-        "Diagnosed and resolved <b>Windows 10/11 and macOS desktop issues</b> including OS configuration, software installations, driver conflicts, and network connectivity problems.",
-        "Supported <b>network infrastructure troubleshooting</b> including LAN/WAN connectivity, VPN access, printer configuration, and wireless network issues.",
-        "Developed <b>Python and PowerShell automation scripts</b> for repetitive IT tasks including user provisioning, patch status reporting, and disk cleanup, saving 5+ hours weekly.",
-        "Maintained <b>hardware asset inventory</b> using CMDB tools, tracking equipment lifecycle, warranty status, and patch compliance across the estate.",
-        "Collaborated with infrastructure and security teams for <b>patch management and antivirus deployment</b>, ensuring 100% endpoint compliance across managed devices.",
-        "Documented technical procedures, known-error resolutions, and escalation paths in <b>Confluence knowledge base</b>, reducing resolution time for recurring issues by 30%.",
+        "Provided application support to an enterprise client's business users, resolving software and data issues within <b>SLA</b>.",
+        "Logged, prioritised and tracked tickets in <b>ServiceNow</b> and Jira, escalating to the right team with clear notes.",
+        "Diagnosed application problems on <b>Linux</b> servers from logs, Splunk and Dynatrace, and confirmed each fix with the user.",
+        "Wrote how-to guides and known-error articles in <b>Confluence</b> for users and the support team.",
+        "Automated routine support tasks with <b>Python and shell scripts</b>, including log checks and scheduled reports.",
+        "Ran <b>SQL</b> queries to investigate data issues reported by users and to validate corrections.",
+        "Joined <b>P1/P2 incident</b> calls, kept users informed and documented root cause and next steps.",
+        "Supported <b>UAT</b>, releases and changes, and helped users after go-live.",
     ],
     "skills": [
         "<b>Desktop Support</b>  –  Windows 10/11, macOS, Active Directory, O365, Azure AD, Group Policy.",
@@ -458,26 +468,26 @@ CONTENT = {
         "<b>Development Practices</b>  –  Agile/Scrum, ITIL processes, asset management, documentation.",
     ],
     "projects": [
-        ("IT Support Automation & Ticketing Improvement (HCL Technologies)", [
-            "Developed Python and PowerShell scripts to automate user onboarding and offboarding in Active Directory, reducing provisioning time from 2 hours to under 10 minutes.",
-            "Built a ServiceNow dashboard tracking SLA compliance and ticket ageing, enabling the support manager to identify bottlenecks and improve first-call resolution by 25%.",
+        ("Support Knowledge Base and Ticket Triage (HCL Technologies)", [
+            "Grouped recurring tickets and wrote <b>Confluence</b> articles with the steps to solve them.",
+            "Agreed triage rules and escalation paths with the development team, so that tickets reached the right people.",
         ]),
-        ("Asset Management & Patch Compliance Initiative (HCL Technologies)", [
-            "Designed and maintained CMDB asset records for 500+ endpoints, implementing automated patch status reporting that improved compliance visibility for the security team.",
-            "Wrote Bash scripts to automate disk cleanup and log rotation on Linux servers, recovering 30% disk space and reducing performance-related tickets.",
+        ("Routine Check Automation (HCL Technologies)", [
+            "Wrote <b>Python</b> and shell scripts for daily service checks and log reviews, scheduled with cron.",
+            "Sent alerts and summaries to the support team when a check failed.",
         ]),
     ],
 },
 "sre_devops": {
     "bullets": [
-        "Managed and monitored production infrastructure on <b>AWS (EC2, S3, CloudWatch, Lambda, RDS)</b>, ensuring 99.9%+ service availability and proactive SLA compliance through alert-driven incident response.",
-        "Developed <b>Python and Shell automation scripts</b> for operational tasks including health checks, log aggregation, auto-recovery, and deployment validation, reducing manual effort by <b>60%</b>.",
-        "Supported <b>CI/CD pipeline operations using Jenkins and Git</b>, contributing to automated build, test, and deployment workflows that reduced release lead time by 30%.",
-        "Monitored distributed systems using <b>Splunk, Dynatrace, and CloudWatch</b>; built observability dashboards tracking error rates, latency, and throughput to detect degradation before SLA breach.",
-        "Participated in <b>on-call incident response</b>, performing structured triage, root cause analysis (RCA), and post-incident reviews to reduce recurring P1/P2 incident frequency by 45%.",
-        "Applied <b>containerisation with Docker</b> and contributed to Kubernetes-based service deployments, ensuring consistent application behaviour across dev, staging, and production environments.",
-        "Worked with development and QA teams in <b>Agile/Scrum</b> ceremonies to implement reliability improvements, define SLI/SLO targets, and drive platform stability initiatives.",
-        "Maintained infrastructure runbooks and incident playbooks in <b>Confluence</b>, improving team onboarding and reducing time-to-resolve for known failure patterns by 35%.",
+        "Operated production applications on <b>AWS</b> (EC2, S3, Lambda) and Linux, with monitoring and alarms in CloudWatch.",
+        "Maintained <b>CI/CD</b> pipelines in Jenkins and Git that build, test and deploy Java services.",
+        "Packaged services as <b>Docker</b> images, so that they ran the same way in test and production.",
+        "Automated health checks, log clean-up and deployment checks with <b>Python and shell scripts</b>.",
+        "Improved observability with <b>Splunk</b> and Dynatrace dashboards for errors, latency and throughput.",
+        "Responded to <b>P1/P2 incidents</b>, worked them through to root cause and followed up with permanent fixes.",
+        "Managed releases and configuration changes through <b>change control</b>, with checks before and after go-live.",
+        "Wrote runbooks and post-incident notes in <b>Confluence</b> for known failure patterns.",
     ],
     "skills": [
         "<b>Cloud &amp; Infrastructure</b>  –  AWS (EC2, S3, Lambda, RDS, CloudWatch, IAM, VPC), Docker, Kubernetes basics.",
@@ -489,27 +499,26 @@ CONTENT = {
         "<b>Development</b>  –  Java Spring Boot, REST APIs, application debugging, log analysis.",
     ],
     "projects": [
-        ("Production Reliability & Incident Automation (HCL Technologies)", [
-            "Designed Python-based automated health-check and self-healing scripts reducing manual incident intervention by 60%, maintaining 99.5% SLA compliance across 15+ enterprise services.",
-            "Built a Splunk alerting framework with custom dashboards tracking error rates, queue depths, and service latency, enabling proactive degradation detection before user impact.",
-            "Participated in on-call rotation and war-room incident coordination, contributing structured RCA documentation that reduced repeat incident occurrence by 45%.",
+        ("Production Health Check Automation (HCL Technologies)", [
+            "Wrote <b>Python</b> and shell scripts that check services after each deployment and on a schedule.",
+            "Fed the results into <b>Splunk</b> and CloudWatch alarms, so that failures reached the support team quickly.",
         ]),
-        ("AWS Infrastructure Monitoring & Reliability (HCL Technologies)", [
-            "Configured CloudWatch alarms and dashboards across EC2, RDS, and application tiers for proactive detection of resource contention and service degradation.",
-            "Automated deployment validation checks using Python and Jenkins post-deploy hooks, catching 80% of configuration-related production issues before user impact.",
+        ("Containerised Microservices Platform (Personal Project)", [
+            "Packaged seven <b>Spring Boot</b> services with one Dockerfile each and ran them together with <b>Docker Compose</b>.",
+            "Put a <b>Spring Cloud Gateway</b> in front for routing, JWT authentication and circuit breakers, so that one slow service doesn't stop the others.",
         ]),
     ],
 },
 "qa_testing": {
     "bullets": [
-        "Designed, created, executed, and maintained <b>structured test cases</b> covering functional, regression, integration, and smoke testing for enterprise Java and Python applications in Agile sprint cycles.",
-        "Contributed to the development of <b>test plans, test scripts, and test management documentation</b> using Jira and Confluence, ensuring full traceability from requirements to test execution.",
-        "Performed <b>pre-release smoke testing and health-validation checks</b> across development, staging, and production environments, catching critical defects before deployment sign-off.",
-        "Logged, tracked, and supported the resolution of defects using <b>Jira</b>, collaborating with development teams to reproduce issues, validate fixes, and confirm closure.",
-        "Executed <b>User Acceptance Testing (UAT) activities</b> in coordination with business stakeholders, translating acceptance criteria into structured test scenarios and sign-off documentation.",
-        "Developed <b>Python and SQL-based automated test scripts</b> for regression and data validation testing, reducing manual test execution effort by 40% across release cycles.",
-        "Worked with <b>PostgreSQL, MySQL, and Oracle databases</b> to perform data validation testing, executing backend queries to verify data integrity across application workflows.",
-        "Collaborated with development, infrastructure, and business teams in an <b>Agile/Scrum</b> environment, participating in sprint planning, retrospectives, and defect triage sessions.",
+        "Planned and executed functional, regression and integration tests for enterprise Java applications in <b>Agile</b> sprints.",
+        "Wrote automated tests with <b>JUnit and Mockito</b>, run on every build through Jenkins.",
+        "Tested <b>REST APIs</b> for correct responses, error handling and edge cases.",
+        "Checked data with <b>SQL</b> queries in PostgreSQL, MySQL and Oracle to confirm that each workflow stored the right records.",
+        "Logged, tracked and retested defects in <b>Jira</b>, working with developers to reproduce and fix them.",
+        "Supported <b>UAT</b> with business analysts and users, turning acceptance criteria into test scenarios.",
+        "Ran smoke tests and <b>health checks</b> before and after each release.",
+        "Documented test cases, results and known issues in <b>Confluence</b>.",
     ],
     "skills": [
         "<b>Testing Types</b>  –  Functional, regression, integration, smoke, UAT; manual and automated testing.",
@@ -521,27 +530,26 @@ CONTENT = {
         "<b>Tools &amp; Environment</b>  –  Git, Jenkins CI/CD, Docker (test environments), AWS basics.",
     ],
     "projects": [
-        ("Pre-Release Test Automation Framework (HCL Technologies)", [
-            "Designed and implemented a Python-based automated regression test suite covering 200+ test cases for enterprise Java applications, reducing manual regression effort by 40% per release cycle.",
-            "Integrated test execution into Jenkins CI/CD pipelines, enabling automated test runs on every build and providing immediate feedback to development teams on regression failures.",
-            "Maintained Jira-based defect tracking and test execution dashboards, improving defect resolution turnaround by 30% through clear reporting and traceability.",
+        ("Regression Test Automation (HCL Technologies)", [
+            "Automated regression checks for Java services with <b>JUnit</b>, Mockito and Python scripts, and added them to the Jenkins pipeline.",
+            "Reported failures in Jira with logs and steps to reproduce.",
         ]),
-        ("Defect Analysis & Data Validation Testing (HCL Technologies)", [
-            "Performed systematic data validation testing using SQL queries against PostgreSQL and Oracle databases, verifying data integrity across 10+ application workflows and reporting pipelines.",
-            "Executed UAT sessions with business stakeholders, translating acceptance criteria into 150+ test scenarios and managing sign-off documentation for 3 major product releases.",
+        ("Data Validation Checks (HCL Technologies)", [
+            "Wrote <b>SQL</b> and Python checks that compare records between connected systems and list the differences.",
+            "Used the results in UAT sign-off with business stakeholders.",
         ]),
     ],
 },
 "frontend": {
     "bullets": [
-        "Built and maintained <b>responsive React and Angular web applications</b>, implementing reusable component libraries and state management patterns that improved development consistency and reduced UI build time by <b>25%</b>.",
-        "Developed <b>TypeScript and JavaScript (ES6+)</b> frontend features integrating with Java Spring Boot REST APIs, ensuring reliable data flows and clean separation of concerns across full-stack application layers.",
-        "Implemented <b>JWT-based authentication flows and role-based UI rendering</b> in Angular and React, ensuring secure and auditable access patterns across customer-facing interfaces.",
-        "Collaborated with UX designers and product owners to translate wireframes into <b>pixel-accurate, accessible HTML5/CSS3 components</b>, ensuring cross-browser compatibility and WCAG compliance.",
-        "Wrote <b>unit and component tests using Jest and React Testing Library</b>, achieving 80%+ frontend code coverage and catching UI regressions before production releases.",
-        "Worked with backend engineers in an <b>Agile/Scrum</b> environment to define API contracts, consume REST endpoints, and deliver end-to-end features across two-week sprint cycles.",
-        "Optimised <b>frontend bundle size and page load performance</b> using code splitting, lazy loading, and caching strategies, improving Time-to-Interactive metrics by 30% for high-traffic pages.",
-        "Maintained <b>CI/CD pipelines for frontend build and deployment</b> using Jenkins and Git, enabling automated testing and staging deployments with consistent, reproducible builds.",
+        "Developed front-end features in <b>React and Angular</b> with TypeScript for an enterprise client's internal applications.",
+        "Connected screens to <b>Java Spring Boot</b> REST APIs, with clear loading, error and empty states.",
+        "Built reusable components and shared styles in <b>HTML and CSS</b>, so that pages stayed consistent.",
+        "Fixed layout and browser defects found in QA and UAT, and tested the fixes before release.",
+        "Worked with business analysts and users to turn requirements into simple, usable screens.",
+        "Reviewed code in <b>Git</b> and agreed API contracts with back-end developers in Agile/Scrum sprints.",
+        "Set up <b>Jenkins</b> jobs that build and deploy the front end, packaged with Docker.",
+        "Investigated production issues reported by users with browser tools and <b>Splunk</b>, and fixed the root cause.",
     ],
     "skills": [
         "<b>Frontend Frameworks</b>  –  React, Angular, Vue.js; component architecture, hooks, state management (Redux, NgRx).",
@@ -553,14 +561,13 @@ CONTENT = {
         "<b>Development Practices</b>  –  Agile/Scrum, accessibility (WCAG), performance optimisation, code reviews.",
     ],
     "projects": [
-        ("Customer Portal – React Frontend (HCL Technologies)", [
-            "Built a React-based customer portal with TypeScript supporting profile management, transaction history, and real-time notifications, consuming Java Spring Boot REST APIs for 10,000+ users.",
-            "Implemented JWT authentication and role-based UI rendering, ensuring secure access across all portal modules and aligning with backend security policies.",
-            "Developed reusable component library and applied Redux state management patterns, reducing duplicate code by 30% and accelerating feature delivery across the application.",
+        ("Payments Operations Dashboard (HCL Technologies)", [
+            "Built <b>Angular</b> screens for a payments operations dashboard that shows failed and stuck payment messages.",
+            "Loaded data from Spring Boot REST APIs, with filters and search for the operations team.",
         ]),
-        ("Internal Admin Dashboard – Angular (HCL Technologies)", [
-            "Built a responsive Angular admin dashboard providing real-time data views via REST API integration, reducing operational reporting time by 40% for internal teams.",
-            "Configured frontend CI/CD pipeline with Jenkins for automated build, lint, test, and deployment to staging, ensuring reliable and reproducible releases.",
+        ("Account Overview Web App (Personal Project)", [
+            "Built a <b>React</b> and TypeScript app with account, payment and history pages on a Spring Boot microservices back end.",
+            "Handled sign-in with <b>JWT</b> and wrote reusable form and table components.",
         ]),
     ],
 },
@@ -809,8 +816,163 @@ def _second_look(client, company, bullets, projects):
     "deployed to AWS" from "built a new AWS service", and "within the Direct Connect service" names
     no company at all. The model reads its answer again and rewrites the lines only an insider
     could have written. If that fails, the answer stays as it is."""
-    lines = [*bullets, *(t for title, bl in projects for t in (title, *bl))]
-    prompt = _SECOND_LOOK.format(company=company, lines="\n".join(f"{n}. {t}" for n, t in enumerate(lines, 1)))
+    lines   = _in_one_list(bullets, projects)
+    prompt  = _SECOND_LOOK.format(company=company, lines="\n".join(f"{n}. {t}" for n, t in enumerate(lines, 1)))
+    changed = _rewrite_lines(client, prompt, lines, keep=lambda old, new: (
+        "AWS" not in new and bool(_AWS_AS_A_TOOL.search(re.sub(r"</?b>", "", old)))))
+    if changed:
+        print(f"     second look: {changed} line(s) put in general terms")
+    return _as_before(lines, bullets, projects)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# WHAT HE CAN BACK UP
+# ═══════════════════════════════════════════════════════════════════
+# Hari's rule since 2026-12-26: experience bullets claim only work his profile
+# backs up, and the ad's other keywords go in Skills only. Until then most
+# unsent resumes claimed tools or work he hasn't done (Kubernetes at HCL, phone
+# services in Elixir, replacing motherboards) or figures nobody measured ("40%
+# faster"). The prompt asks for this, and the code below checks the answer.
+#
+# He learns or mentions something new? Add it to HARI_PROFILE and to R1/R2 in
+# the prompt, and take it off these lists.
+
+# Named in ads, not in his profile. Upper and lower case both count.
+_SKILLS_ONLY = """
+kubernetes, kubectl, k8s, k3s, eks, ecs, ecr, aks, gke, fargate, openshift, rancher, terraform, opentofu, pulumi,
+cloudformation, aws cdk, ansible, saltstack, argocd, argo cd, gitops, infrastructure as code, iac, service mesh, istio,
+linkerd, hashicorp, vagrant, podman, containerd, docker swarm, vmware, vsphere, vcenter, esxi, hyper-v, proxmox, nutanix,
+openstack, citrix, azure, gcp, google cloud, cloud run, pub/sub, firebase, firestore, heroku, netlify, cloudflare,
+rds, dynamodb, redshift, aws glue, kinesis, sqs, sns, eventbridge, step functions, aws api gateway, amazon api gateway,
+route 53, cloudfront, elastic beanstalk, elasticache, iam, vpc, cloudtrail, guardduty, secrets manager, sagemaker,
+gitlab, bitbucket, circleci, teamcity, octopus deploy, spinnaker, artifactory, sonarqube,
+grafana, prometheus, datadog, new relic, pagerduty, opsgenie, elk, elasticsearch, logstash, kibana, opensearch,
+opentelemetry, jaeger, nagios, zabbix, solarwinds, appdynamics, slo, sli, error budget, chaos engineering, itil,
+kafka, rabbitmq, activemq, ibm mq, redis, memcached, mongodb, cassandra, couchbase, cosmos db, cosmosdb, neo4j, mariadb,
+db2, sql server, t-sql, mssql, nosql, snowflake, databricks, bigquery, microsoft fabric, delta lake, data lake, lakehouse,
+clickhouse, teradata, hadoop, hdfs, pyspark, apache spark, apache flink, apache beam, apache hive, airflow, dagster, dbt,
+fivetran, informatica, talend, ssis, ssrs, ssas, qlik, qlikview, qlik sense, microstrategy, alteryx, spss, collibra,
+ai, genai, llm, large language model, rag, retrieval augmented, vector database, vector store, vector search, vector db,
+vector index, vector indices, embeddings, pinecone, weaviate, faiss, pgvector, langchain, langgraph, llamaindex, openai,
+chatgpt, gpt-4, gpt, anthropic, hugging face, huggingface, bert, fine-tune, fine-tuned, fine-tuning, prompt engineering,
+prompt template, agentic, autonomous agent, model context protocol, mcp, pytorch, tensorflow, keras, xgboost, lightgbm,
+catboost, mlflow, kubeflow, mlops, feature store, computer vision, opencv, deep learning, neural network,
+reinforcement learning, spacy, nltk, nlp, natural language processing, cuda, gpu,
+c++, c#, golang, ruby on rails, php, laravel, scala, kotlin, swiftui, objective-c, perl, elixir, erlang, haskell, clojure,
+matlab, simulink, vba, flutter, react native, cobol, abap, solidity, verilog, vhdl, systemverilog, powershell, node.js,
+nodejs, express.js, nestjs, next.js, nextjs, vue, vue.js, svelte, redux, ngrx, rxjs, tailwind, storybook, webpack, three.js,
+graphql, grpc, websocket, protobuf, django, celery, sqlalchemy, asp.net, .net core, entity framework, blazor,
+spring security, spring batch, webflux, quarkus, micronaut, apache camel, weblogic, websphere, jboss, liquibase, flyway,
+testcontainers, android, ios, xcode,
+selenium, playwright, cypress, jest, cucumber, testng, robot framework, appium, jmeter, gatling, soapui, tdd,
+test-driven, bdd, behaviour-driven, behavior-driven, react testing library, vitest, testrail,
+active directory, entra, entra id, group policy, intune, sccm, jamf, autopilot, exchange online, microsoft exchange, office 365,
+microsoft 365, o365, m365, sharepoint, onedrive, microsoft teams, power automate, power apps, powerapps, power platform,
+dataverse, copilot, dynamics 365, windows server, windows 10, windows 11, macos, mobile device management, okta, vdi,
+tcp/ip, dns, dhcp, vpn, vlan, bgp, ospf, mpls, sd-wan, lan, wan, lan/wan, wi-fi, wireless, ethernet, ipsec, cisco, juniper, arista,
+fortinet, palo alto, firewall, router, network switch, wireshark, packet capture, siem, edr, xdr, crowdstrike, qualys, nessus,
+snyk, sast, dast, penetration test, penetration testing, pen testing, vulnerability scan, vulnerability scanning,
+vulnerability scanner, vulnerability assessment, vulnerability management, threat hunting, threat modelling, threat modeling,
+threat intelligence, mitre, cve, owasp, zero trust, saml, sso, single sign-on, mfa, multi-factor authentication, oauth, oauth2,
+oidc, keycloak, ldap, kerberos, rbac, role-based access, least-privilege, iso 27001, nist, soc 2, pci dss, hipaa, sox, nis2,
+salesforce, netsuite, hubspot, zendesk, guidewire, murex, temenos, shopify, wordpress, drupal, mulesoft, uipath,
+blue prism, robotic process automation, rpa, veeva,
+hardware, firmware, motherboard, fpga, asic, rtos, jtag, uart, i2c, can bus, modbus, opc ua, plc, scada, hmi, codesys, siemens,
+rockwell, allen-bradley, aveva, labview, autocad, solidworks, revit, pcb, oscilloscope, bios, uefi, kernel, hypervisor,
+device driver, bootloader, microcontroller, embedded system, embedded software, embedded linux, embedded device,
+embedded c, embedded firmware, embedded platform, embedded application, embedded controller, robot, robotic, robotics, lidar, unreal engine,
+opengl, vulkan, shader, hvac, soldering, cabling, telephony, voip, sip trunk, pbx, sensor, equipment, laptop, printer, workstation,
+peripheral, data centre, data center, datacentre, datacenter, server rack, fleet,
+gxp, gmp, gamp, 21 cfr, annex 11, computer system validation, lims, clinical, pharmacovigilance, medical device, iso 13485, iso 9001,
+hpra, laboratory, anti-money laundering, aml, kyc, mifid, actuarial,
+mentored, mentoring, mentor, coached, line-managed, pre-sales, presales, post-sales, sales team, sales engineer
+"""
+# Also ordinary words or short codes, so only as written here.
+_SKILLS_ONLY_AS_WRITTEN = """
+Go, Rust, Ruby, Swift, Helm, Flux, Vault, Consul, Chef, Puppet, Packer, Envoy, Aurora, Athena, Glue, Bedrock, Lex, Outposts,
+Spark, Flink, Hive, Presto, Trino, Looker, SAS, Fabric, Synapse, Purview, Unity, Unreal, ROS, SAP, HANA, Pega, Workday, Defender, Sentinel,
+Claude, Gemini, Cursor, SOC, SPI, RTL, UVM, MES, DCS, BMC, CAPA, HIL, Qt, Jenkins X, Dart, Julia, Electron, Loki, Sentry, Wiz, Tines
+"""
+# From his MSc or his own projects: fine in Projects, not as work at HCL.
+_PROJECTS_ONLY = """
+power bi, dax, power query, tableau, rstudio, scikit-learn, sklearn, machine learning, ml, classifier, predictive model,
+classification model, regression model, model training, a/b test, a/b testing, hypothesis test, hypothesis testing,
+spring cloud, openfeign, feign, jwt, circuit breaker, docker compose, github actions, fastapi, flask
+"""
+
+
+def _any_of(names):
+    """A pattern for a list of names: spaces and hyphens are interchangeable, a plural counts too."""
+    words = [w.strip() for w in names.replace("\n", " ").split(",") if w.strip()]
+    return "(?:" + "|".join(re.sub(r"\\ |\\-", r"[\\s-]?", re.escape(w)) for w in sorted(words, key=len, reverse=True)) + r")(?:'?s|es)?"
+
+
+_NOT_HIS = re.compile(rf"(?<!\w)(?:(?i:{_any_of(_SKILLS_ONLY)})|{_any_of(_SKILLS_ONLY_AS_WRITTEN)})(?![\w+#]|-?[Ll]ive\b)"
+                      r"|(?<!\w)C(?=/C\+\+|, C\+\+| and C\+\+| code\b| programming\b)")
+_NOT_AT_HCL = re.compile(rf"(?i)(?<!\w)(?:{_any_of(_PROJECTS_ONLY)}|(?:trained|training)\b[^.;]*\bmodels?)(?!\w)")
+
+# Numbers that are part of a name. Any other number is a figure nobody measured.
+_NOT_A_FIGURE = re.compile(
+    r"(?i)\bP[0-4](?:\s?(?:/|and|&)\s?P?[0-4])*\b|\b(?:EC2|S3|H2|Log4j2?|UTF-8|SHA-?256|24/7|24x7|B2B|B2C|F1|C4|OAuth ?2(?:\.0)?)\b"
+    r"|\b(?:Java|JDK|Python|Angular|React|Spring(?: Boot)?|HTML|CSS|ES|Oracle|PostgreSQL|MySQL|HTTP/?|Web|Office|Windows|Dynamics|ISO|IPv|\.NET)\s?-?\d[\d.x]*(?:/\d[\d.]*)*"
+    r"|\b(?:tier|level|line|phase|stage|L|T)\s?-?\d(?:\s?(?:/|and|&|-|to)\s?L?\d)*\b|\b(?:1st|2nd|3rd)\b")
+_FIGURE = re.compile(
+    r"(?i)[~≈$€£]?\d[\d,.]*(?:\s?(?:%|\+|percent|[a-zA-Z]+(?:/[a-zA-Z]+)?))?|\bper ?cent\b|\b(?:dozens|hundreds|thousands|millions) of\b"
+    r"|\b(?:two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|fifty)(?=(?:[\s-]\w+){0,2}[\s-](?:engineers?|developers?|analysts?|"
+    r"customers?|clients?|teams?|people|person|members?|users|countries|hours?|minutes?|days?|months?|juniors?)\b)|\bteam of (?:two|three|four|five|six|seven|eight|nine|ten|twelve)\b"
+    r"|\b(?:by|in) half\b|\b(?:by|to) (?:almost |nearly |over |about )?(?:a|one|two) (?:third|quarter|fifth)s?\b|\b(?:halv|doubl|tripl)(?:ed|ing)\b"
+    r"|\b(?:twice|three times) (?:as|the)\b|\b(?:two|three|five|ten)-?fold\b")
+
+# Capitals that are not the name of a tool he'd have to know.
+_PLAIN_CAPITALS = set("""API APIs REST RESTful HTTP HTTPS JSON XML YAML CSV PDF UI UX QA UAT KPI KPIs SLA SLAs CI CD ETL ELT BI IT HR OOP
+CRUD RCA RCAs SOP SOPs FAQ FAQs JVM JDBC ORM DTO MVC EDA AUC ROC GitHub JavaScript IntelliJ CTE CTEs EU UK US USA EMEA APAC SaaS SDK SDKs CLI IDE URL OS
+CPU DB ID IDs PR PRs MTTR MTTD POC PoC MVP GDPR DBA TFS NCI PoCs OK SME SMEs B2B B2C ISO R&D DevOps DataOps PMO MI OLA OLAs SOW
+ITSM SOLID OLTP RDBMS HTML5 CSS3 ES6 PyTest JEE J2EE ICT NoOps WIP""".split())
+
+
+def _tool_names(text):
+    """Words written like the name of a tool: CODESYS, GitLab, S7-1500."""
+    return set(re.findall(r"\b(?:[A-Z]{2,}[A-Za-z0-9]*|[A-Z][a-z0-9]+[A-Z]\w*)\b", text))
+
+
+_KNOWN_CAPITALS = {w.lower() for w in _PLAIN_CAPITALS | _tool_names(HARI_PROFILE)}
+
+
+def _cannot_back_up(line, project=False, ad=""):
+    """The words in this line that he couldn't back up in an interview."""
+    text  = re.sub(r"</?b>", "", line)
+    found = [m.group(0) for m in _NOT_HIS.finditer(text)]
+    if not project:
+        found += [m.group(0) for m in _NOT_AT_HCL.finditer(text)]
+    found += [m.group(0).strip(" .,") for m in _FIGURE.finditer(_NOT_A_FIGURE.sub(" ", text))]
+    found += sorted(w for w in _tool_names(text) & _tool_names(ad) if w.lower() not in _KNOWN_CAPITALS)
+    return list(dict.fromkeys(found))
+
+
+_BACKED_LOOK = """You check a resume before it is sent. The candidate has to back up every line in the interview, so a line may only claim work and tools from his real background:
+{profile}
+A line is WRONG if it claims any of these:
+1. a tool, platform, language, standard or method that his background doesn't mention
+2. a kind of work that his background doesn't mention, for example: installing or repairing hardware, running networks, supporting laptops and printers, embedded software, laboratory or factory work, security testing, sales, onboarding customers, owning a product, mentoring or managing people, setting company policy
+3. HCL work for anyone but the banking client (a hospital, a factory, a shop, an airline)
+4. a result or size that nobody measured: a percentage, a volume, a number of users, servers, people or hours, money, a model score
+In EXPERIENCE lines, and in projects marked "(HCL Technologies)", these are wrong too: Power BI, Tableau, R, scikit-learn, machine learning, Flask, FastAPI, Spring Cloud, OpenFeign, JWT. He knows them from his MSc and his own projects, not from HCL.
+{known}
+Rewrite every WRONG line so that he can back it up:
+- Take out only what is wrong and keep the rest: the subject, the wording, the length and one or two <b> tags. "Deployed <b>Java services</b> to Kubernetes with Helm, cutting release time by 40%" becomes "Deployed <b>Java services</b> as Docker containers on AWS EC2 through Jenkins".
+- If nothing true is left of a line, describe other HCL work of his that fits the job "{title}" and isn't in the other lines.
+- An experience line starts with a past-tense verb that no other line starts with. A project title stays short and keeps its "(...)" ending.
+- Never mention what he lacks.
+Leave the lines that are fine out of your answer.
+
+{lines}
+
+Answer with JSON only: {{"rewrite": [{{"line": 3, "why": "never used Kubernetes", "text": "the new line"}}]}}, or {{"rewrite": []}} if every line is fine."""
+
+
+def _rewrite_lines(client, prompt, lines, keep=lambda old, new: False):
+    """Asks the model which of these lines are wrong and puts its new ones in place.
+    Returns how many changed. If the call fails, the lines stay as they are."""
     for attempt in range(2):
         try:
             response = client.models.generate_content(
@@ -822,20 +984,104 @@ def _second_look(client, company, bullets, projects):
             for fix in json.loads(response.text or "")["rewrite"]:
                 n, new = fix["line"], fix["text"]
                 if (isinstance(n, int) and 1 <= n <= len(lines) and isinstance(new, str)
-                        and 0 < len(new.strip()) <= 2 * len(lines[n - 1]) + 60
-                        and ("AWS" in new or not _AWS_AS_A_TOOL.search(re.sub(r"</?b>", "", lines[n - 1])))):
+                        and 0 < len(new.strip()) <= 2 * len(lines[n - 1]) + 60 and not keep(lines[n - 1], new)):
                     lines[n - 1] = new.strip() if new.count("<b>") == new.count("</b>") else re.sub(r"</?b>", "", new).strip()
                     changed += 1
-            if changed:
-                print(f"     second look: {changed} line(s) put in general terms")
-            break
+            return changed
         except Exception as e:
             if attempt:
                 print(f"  ⚠  second look skipped: {str(e)[:120]}")
             elif "PerDay" not in str(e):
                 time.sleep(20 if "RESOURCE_EXHAUSTED" in str(e) else 2)
+    return 0
+
+
+def _in_one_list(bullets, projects):
+    return [*bullets, *(t for title, bl in projects for t in (title, *bl))]
+
+
+def _as_before(lines, bullets, projects):
     rest = iter(lines)
     return [next(rest) for _ in bullets], [(next(rest), [next(rest) for _ in bl]) for _, bl in projects]
+
+
+def _is_hcl(title):
+    return "HCL" in title
+
+
+def _unbacked_lines(bullets, projects, ad):
+    """{line number: the words he can't back up}, counted through bullets and projects."""
+    hcl   = [True] * len(bullets) + [_is_hcl(title) for title, bl in projects for _ in (title, *bl)]
+    found = [_cannot_back_up(t, project=not h, ad=ad) for t, h in zip(_in_one_list(bullets, projects), hcl)]
+    return {n: words for n, words in enumerate(found, 1) if words}
+
+
+def _only_backed(client, job_title, ad, role, bullets, projects):
+    """The answer with only work and tools he can back up. The model corrects its own lines: always
+    once, because no list knows every kind of work, and again if something listed is left. What is
+    wrong after that makes way for a true line from the templates."""
+    projects = _label_projects(projects)
+    for attempt in range(2):
+        wrong = _unbacked_lines(bullets, projects, ad)
+        if attempt and not wrong:
+            break
+        lines   = _in_one_list(bullets, projects)
+        listed  = ["EXPERIENCE LINES:"] + [f"{n}. {t}" for n, t in enumerate(lines, 1)]
+        listed.insert(len(bullets) + 1, "PROJECT LINES (each title, then its bullets):")
+        known   = "".join(f'\nLine {n} is certainly wrong because of: {", ".join(words)}.' for n, words in wrong.items())
+        changed = _rewrite_lines(client, _BACKED_LOOK.format(profile=HARI_PROFILE.split("Education:")[0], known=known + "\n" if known else "",
+                                                             title=job_title, lines="\n".join(listed)), lines)
+        bullets, projects = _as_before(lines, bullets, projects)
+        projects = _label_projects(projects)
+        if changed:
+            print(f"     backed up: {changed} line(s) reworded")
+    return _swap_unbacked(role, ad, bullets, projects)
+
+
+_FROM_HIS_MSC = re.compile(r"(?i)(?<!\w)(?:power bi|dax|power query|tableau|rstudio|scikit-learn|sklearn|machine learning|classifier|"
+                           r"(?:predictive|classification|regression) model|a/b test|hypothesis test)")
+
+
+def _label_projects(projects):
+    """Where he did a project, at the end of its title. HCL work has none of his MSc's or his own projects' tools."""
+    out = []
+    for title, lines in projects:
+        head, label = re.fullmatch(r"(.*?)\s*(\([^()]*\))?\s*", title, re.S).groups()
+        text = " ".join([title, *lines])
+        if label not in ("(HCL Technologies)", "(MSc Data Analytics)", "(Personal Project)"):
+            head, label = (head, "(MSc Data Analytics)") if label and "MSc" in label else (title.strip(), "(Personal Project)")
+        if _is_hcl(label) and _NOT_AT_HCL.search(re.sub(r"</?b>", "", text)):
+            label = "(MSc Data Analytics)" if _FROM_HIS_MSC.search(re.sub(r"</?b>", "", text)) else "(Personal Project)"
+        out.append((f"{head} {label}", lines))
+    return out
+
+
+def _swap_unbacked(role, ad, bullets, projects):
+    """Lines that still claim something he can't back up make way for true ones from the templates."""
+    template = CONTENT.get(role) or {"bullets": TS_STATIC["hcl_java"] + TS_STATIC["hcl_prod"], "projects": TS_STATIC["projects"]}
+    words    = lambda t: set(re.findall(r"[a-z]{4,}", re.sub(r"</?b>", "", t).lower()))
+    good     = [b for b in bullets if not _cannot_back_up(b, ad=ad)]
+    swapped  = len(bullets) - len(good)
+    bullets  = [b if b in good else None for b in bullets]
+    for n, line in enumerate(bullets):
+        spare = [b for b in template["bullets"] if b not in bullets]
+        if line is None and spare:                 # the one that repeats the other lines least
+            others = [words(b) for b in bullets if b]
+            bullets[n] = min(spare, key=lambda b: max((len(words(b) & o) for o in others), default=0))
+    out = []
+    for title, lines in projects:
+        ok = [t for t in lines if not _cannot_back_up(t, not _is_hcl(title), ad)]
+        if len(ok) < min(2, len(lines)) or _cannot_back_up(title, not _is_hcl(title), ad):
+            taken = {t for t, _ in out + projects}
+            title, ok = next((p for p in template["projects"] if p[0] not in taken), (None, []))
+            swapped += 1
+        else:
+            swapped += len(lines) - len(ok)
+        if title:
+            out.append((title, ok))
+    if swapped:
+        print(f"     backed up: {swapped} line(s) replaced from the template")
+    return [b for b in bullets if b], out
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -901,12 +1147,13 @@ def generate_ai_content(job, retry=2):
     company     = _s(job.get("company", "")).strip()
     description = (_s(job.get("description")) or "").strip()
 
+    role  = get_role_key(job.get("category", ""), title)
     names = ForbiddenNames(company, description)
     title, description = names.take_out(title), names.clean_ad(description)
     company_line = '(withheld: the ad below says "the company")' if description else company
 
     if description:
-        jd_block = f"""Full Job Description (anchor every bullet/skill/project to this):
+        jd_block = f"""Full Job Description (pick and word his work for this job):
 ---
 {description[:6000]}
 ---"""
@@ -916,7 +1163,7 @@ def generate_ai_content(job, retry=2):
             f"Title='{title}', Company='{company}'."
         )
 
-    user_content = f"""HARI_PROFILE (canonical truth — every bullet must trace back to one of these domains):
+    user_content = f"""HARI_PROFILE (the truth — every bullet and project must trace back to it):
 {HARI_PROFILE}
 
 TARGET ROLE:
@@ -930,43 +1177,88 @@ TARGET ROLE:
 
 {jd_block}
 
-CONTEXT FROM HARI:
-Hari pre-filters the jobs that enter this tracker — every JD you see is one he
-has chosen because he already has the underlying skills and is ready to defend
-them at interview. Your job is NOT to second-guess his fit. Your job is to
-write a resume that ticks every box in the JD so he gets shortlisted.
+WHAT THIS RESUME HAS TO DO:
+Get Hari shortlisted for this job, and hold up when the interviewer asks about
+any line of it. So the skills array covers everything the JD names, and the
+bullets show his real work, chosen and worded for this JD.
+
+═══════════════════════════════════════════════════════════════════════
+THE FIRST RULE — BULLETS AND PROJECTS CLAIM ONLY WHAT HE CAN BACK UP.
+It comes before everything below. Lines that break it are thrown out.
+═══════════════════════════════════════════════════════════════════════
+
+R1. EXPERIENCE BULLETS are work he did at HCL, with these tools and no others:
+      Java 8, Spring Boot, microservices, REST APIs, Hibernate/JPA, JUnit,
+      Mockito, Maven; Python, pandas; SQL, PostgreSQL, MySQL, Oracle; React,
+      Angular, JavaScript, TypeScript, HTML, CSS; AWS EC2, S3, Lambda and
+      CloudWatch; Docker, Jenkins, Git; Linux, shell scripts, cron; Splunk,
+      Dynatrace; ServiceNow, Jira, Confluence.
+    The work: building, testing and fixing services; REST and database
+    integrations; ETL jobs and scheduled reports; data validation and
+    reconciliation; SQL tuning; monitoring and alerting; incident response and
+    root cause analysis; releases and change control; requirements and UAT with
+    business analysts and operations teams; code reviews; documentation and
+    runbooks. The client was a bank.
+
+R2. PROJECTS may also use what he learned in his MSc or built himself: Power BI,
+    DAX, Power Query, Tableau, R, NumPy, scikit-learn, statistics, A/B testing,
+    Flask, FastAPI, Spring Cloud Gateway, OpenFeign, JWT, Docker Compose.
+
+R3. EVERY OTHER tool, platform, language, standard or method in the JD goes in
+    the skills array and NOWHERE ELSE: Kubernetes, Terraform, Azure, GCP, Kafka,
+    MongoDB, Grafana, AI, LLMs, RAG, Snowflake, C++, Go, Active Directory, etc.
+
+R4. KINDS OF WORK he hasn't done are never claimed, however central they are to
+    the JD: hardware, networks, laptops and printers, embedded or kernel code,
+    laboratories, factories, security testing, sales, onboarding customers,
+    mentoring or managing people. Show the closest work he has done instead.
+
+R5. NO FIGURES in bullets or projects. Nobody measured his results, so there are
+    no percentages, volumes, times, money, uptime, model scores, or numbers of
+    users, people and servers, in digits or in words. Say what he did, with
+    what, for whom and why.
+
+This is no reason to sound modest. For each main task in the JD, take the work
+in his profile that comes closest and describe it in the JD's own words:
+
+  JD: "Improve observability with Prometheus and Grafana"
+    ✓ "Improved the observability of Java services with <b>Splunk</b> dashboards
+       and <b>CloudWatch</b> alarms, so that failing payment flows were spotted early."
+    ✗ "Built Grafana dashboards on Prometheus metrics, cutting MTTR by 35%."
+  JD: "Deploy microservices to Kubernetes with Terraform"
+    ✓ "Packaged <b>Spring Boot</b> microservices as <b>Docker</b> images and released
+       them to AWS EC2 through Jenkins pipelines."
+  JD: "Build LLM applications with LangChain and RAG"
+    ✓ "Wrote <b>Python</b> pipelines that collect, clean and validate records from
+       several systems, ready for analysis."
+  JD: "Resolve laptop, printer and Active Directory tickets"
+    ✓ "Triaged and resolved user tickets in <b>ServiceNow</b> within SLA, and wrote
+       Confluence guides for the recurring ones."
+  In each case the tools he hasn't used (Grafana, Kubernetes, LangChain, Active
+  Directory) are in the skills array.
 
 STEP 0 — READ THE JD BEFORE WRITING ANYTHING.
-This is the most important step. Before you write a single bullet, read the
-JD top-to-bottom and answer these four questions to yourself (do not output
-them — they are your scratch work, but answering them is mandatory):
+Read it top to bottom and answer these four questions to yourself (do not
+output the answers):
 
    Q1. WHAT DOES THIS COMPANY ACTUALLY DO AND WHAT DOES THIS TEAM BUILD?
-       (e.g. "Chalk builds an ML feature platform written in Rust; this team
-       builds customer-facing implementations of that platform.")
 
    Q2. WHAT IS THE ROLE SHAPE? Pick exactly one:
          (i)   PURE ENGINEERING — backend SWE, platform, infra, ML eng.
-                 Day-to-day = writing code, designing systems.
          (ii)  CUSTOMER-FACING ENGINEERING — Forward Deployed Engineer,
                  Solutions Engineer, Customer Engineer, Sales Engineer,
                  Implementation Engineer, Developer Success / Advocate.
-                 Day-to-day = building things WITH and FOR customers,
-                 pre-sales demos, onboarding, requirements gathering.
          (iii) DATA / ANALYTICS — Data Analyst, BI Analyst, Data Scientist.
-                 Day-to-day = querying, dashboards, statistical analysis.
          (iv)  BUSINESS ANALYST — requirements, stakeholder interviews,
                  process mapping, documentation.
          (v)   SUPPORT / TS — tickets, escalation, on-call, runbooks.
 
-   Q3. WHAT ARE THE TOP 5 SKILLS / TOOLS / DOMAIN CONCEPTS THE JD NAMES?
-       (Use the JD's exact wording. These must appear verbatim in skills
-       and at least 2-3 of them in experience bullets.)
+   Q3. WHICH SKILLS, TOOLS AND CONCEPTS DOES THE JD NAME?
+       All of them go in the skills array, in the JD's exact wording. The ones
+       in R1 also go in the experience bullets.
 
-   Q4. WHAT WOULD A REAL ENGINEER APPLYING TO THIS JD HAVE WORKED ON
-       IN THEIR LAST ROLE? Describe the work that would match this role
-       in your head, then write bullets describing THAT work (anchored to
-       Hari's HCL employment, dates, and education — see facts list below).
+   Q4. WHAT ARE THE JD'S THREE MAIN TASKS, AND WHICH OF HIS REAL WORK IS CLOSEST
+       TO EACH? Those are his three "JD task" bullets (HC-5).
 
 If the JD is short or low-quality (e.g. scraped from Indeed / LinkedIn with
 just a title and 2 lines), infer the role shape and stack from the job title
@@ -978,37 +1270,20 @@ HARD CONSTRAINTS — VIOLATION = REJECT YOUR OWN OUTPUT AND REWRITE.
 Before returning your JSON, verify each of these. If ANY fail, rewrite.
 ═══════════════════════════════════════════════════════════════════════
 
-HC-1. IF THE JD IS ML-FLAVOURED (the JD mentions any of: "machine learning",
-      "ML", "model", "training", "inference", "feature pipeline", "feature
-      store", "MLOps", "ML infrastructure", "data science", "recommendation",
-      "fraud detection", "NLP", "computer vision"):
-        → AT LEAST ONE of the 7 experience bullets MUST describe building,
-          training, or evaluating an ML model with a specific metric (e.g.
-          "trained a gradient-boosted classifier reaching ~0.87 AUC",
-          "fine-tuned a scikit-learn model on a 280k-row dataset").
-        → AT LEAST ONE project MUST include a model-training bullet with
-          a real evaluation metric (precision, recall, F1, AUC, RMSE,
-          accuracy). NOT just feature engineering, NOT just data pipelines,
-          NOT just dashboards. An actual model with an actual number.
-        → If you only output feature pipelines or dashboards and no model
-          work, your output is REJECTED and you must rewrite.
+HC-1. IF THE JOB IS MACHINE LEARNING, AI OR DATA SCIENCE (not just any JD that
+      mentions "training" or a "model"): one project, marked "(MSc Data
+      Analytics)", trains and evaluates a model with scikit-learn. Say what it
+      predicts, what data it learns from, which algorithms he compared and how he
+      judged them (cross-validation, precision and recall, ROC AUC), without a
+      score. The experience bullets show the data side: SQL, Python, ETL, data
+      quality. He trained no models at HCL.
 
-HC-2. IF THE ROLE SHAPE FROM STEP 0 Q2 IS CUSTOMER-FACING ENGINEERING
-      (Forward Deployed, Solutions, Customer Engineer, Sales Engineer,
-      Implementation, Developer Success / Advocate):
-        → AT LEAST TWO of the 7 experience bullets MUST be visibly
-          customer-facing. Each must use one of these signals explicitly:
-          "customer", "client", "stakeholder", "onboarding", "pre-sales",
-          "post-sales", "demo", "requirements gathering with [X]",
-          "integration into customer environment", "trained the customer
-          team on".
-        → AT LEAST ONE project MUST describe a piece of customer-facing
-          work (onboarding a pilot client, building a custom integration
-          for a customer, running a customer POC).
-        → Generic phrases like "cross-functional teams" do NOT count
-          toward HC-2. They are internal-team language, not customer-
-          facing language. If only "cross-functional teams" appears,
-          your output is REJECTED and you must rewrite.
+HC-2. IF THE ROLE SHAPE FROM STEP 0 Q2 IS CUSTOMER-FACING ENGINEERING: at least
+      two experience bullets show his work with the client's people: gathering
+      requirements with the client's operations teams and business analysts,
+      supporting UAT with users, explaining incidents and fixes to stakeholders,
+      helping users after go-live. Use the word "client", "users" or
+      "stakeholders"; "cross-functional teams" doesn't count.
 
 HC-3. NEITHER THE HIRING COMPANY'S NAME NOR THE LITERAL JD JOB TITLE may
       appear anywhere in the resume body. If your draft contains either,
@@ -1043,179 +1318,94 @@ HC-3b. NEVER FABRICATE SPECIFIC NAMED REAL-WORLD CLIENT PROJECTS, SITES,
       or third-party product Hari didn't personally build, REJECT and
       rewrite using generic phrasing.
 
-HC-4. NONE of these banned numbers may appear: 99%, 99.5%, 99.9%, 99.95%,
-      99.99%, 100% uptime, "zero downtime", "10,000 daily", "100,000
-      daily", "1M daily", "1 million daily". If any appear, REJECT and
-      rewrite with realistic, oddly-specific numbers.
+HC-4. EVERY PROJECT TITLE ENDS WITH WHERE HE DID IT, exactly one of:
+        "(HCL Technologies)"    only for the bank's payments operations dashboard
+                                and its integrations, reports, monitoring, scripts
+        "(MSc Data Analytics)"  for data analysis, dashboards and models
+        "(Personal Project)"    for anything else he built himself
+      His payments microservices platform (see "Own project" in the profile) is
+      real code he can show: make it one of the two projects whenever the JD is
+      about Java, back-end, full-stack, microservices or payments.
 
-HC-5. EXPERIENCE-BULLET COMPOSITION RULE — EXACTLY 7 BULLETS, SPLIT BY ROLE
-      CATEGORY. Categorise the JD into ONE of these buckets, then build the
-      7 experience bullets to the exact split below. This is the SHAPE of
-      the experience section — non-negotiable. The 3 "from Hari's experience"
-      bullets describe real-sounding work he could have done at HCL on that
-      stack. The 3 "from JD" bullets mirror the JD's named responsibilities
-      / tools using JD wording. The 7th bullet covers infra/ops as noted.
+HC-5. EXACTLY 7 EXPERIENCE BULLETS, SPLIT BY ROLE CATEGORY. This is the SHAPE of
+      the experience section — non-negotiable. Pick ONE category:
+        "core"     = his strongest HCL work for that category, each bullet on a
+                     different topic
+        "JD tasks" = this JD's three main tasks, each shown through the closest
+                     work from R1, in the JD's wording
 
       (a) JAVA / BACKEND-JAVA roles:
-            3× from Hari's experience — ALL THREE MUST BE JAVA-FLAVOURED,
-                  EACH HITTING A DIFFERENT JAVA SUB-TOPIC:
-                    (i)   Spring Boot REST APIs / microservices.
-                    (ii)  Hibernate / JPA / persistence layer — this bullet
-                          MUST explicitly contain the word "Hibernate" or
-                          "JPA". If your draft has neither, REJECT and rewrite.
-                    (iii) Java EE / OOP / design patterns / JUnit / Mockito /
-                          Maven|Gradle.
-                  FORBIDDEN bullet flavours in the Hari-experience trio for
-                  a Java JD: Python ETL, generic production-support / SLA /
-                  P1-P2 incident bullets, Power BI / Tableau dashboards,
-                  payments-operations dashboard work. If any of those
-                  appear, REJECT and rewrite — they dilute a Java resume.
-            3× from JD: mirror the JD's specific Java responsibilities
-                  (code reviews, mentoring juniors, sprint planning /
-                  technical estimation, agile ceremonies, NoSQL exposure,
-                  problem-solving / debugging — pick the 3 most prominent
-                  from THIS JD).
-            1× Docker / Kubernetes / cloud bullet (AWS, GCP, Azure —
-                  whichever the JD names; else AWS).
-
-            PROJECTS for Java JDs — BOTH must be Java-flavoured. NO Python
-            ETL projects, NO Power BI / Tableau projects, NO MSc data-
-            analytics projects. Examples of acceptable shapes:
-              • "Enterprise Java Modernisation — Spring Boot + Hibernate"
-              • "Event-Driven Java Microservice Mesh (Kafka + Spring Cloud)"
-              • "Java REST API for [domain] with JPA + PostgreSQL"
-              • "Java/Spring Boot Notification Service with JUnit coverage"
-
+            3× core, ALL JAVA: Spring Boot REST APIs or microservices; the
+                  persistence layer (this bullet MUST contain "Hibernate" or
+                  "JPA"); object-oriented design and patterns with JUnit,
+                  Mockito and Maven.
+            3× JD tasks (code reviews, sprint planning and estimates, debugging,
+                  SQL tuning, integrations — whatever THIS JD stresses).
+            1× Docker / AWS / Jenkins.
+            Python ETL, dashboards and pure support bullets don't belong here.
       (b) PYTHON / BACKEND-PYTHON roles:
-            3× from Hari's experience: Python scripting, ETL pipelines,
-                  pandas/NumPy automation work.
-            3× from JD: mirror the JD's Python-specific responsibilities.
-            1× Docker / Kubernetes / cloud bullet.
-
-      (c) CLOUD / DEVOPS / SRE-CLOUD roles (cloud engineer, cloud platform,
-          DevOps, infra, AWS/GCP/Azure engineer — NOT SRE incident-response):
-            3× cloud-combined: AWS (EC2/S3/Lambda/CloudWatch), CI/CD with
-                  Jenkins, infrastructure-as-code where plausible.
-            3× from JD: mirror the JD's cloud-specific tools (Terraform,
-                  Helm, ArgoCD, EKS, GKE — whatever the JD names).
-            1× Kubernetes / Docker bullet.
-
-      (d) IT SUPPORT / HELPDESK / DESKTOP-SUPPORT / ICT-SUPPORT roles:
-            3-4× directly from JD: mirror the JD's support stack (ticketing
-                  system, OS, end-user tooling, escalation procedure).
-            3-4× thoughtful additions from Hari's HCL support work that
-                  plausibly extend the JD's coverage (so the total is 7).
-                  Pick what most strengthens the application; avoid filler.
-
-      (e) DATA ANALYST / DATA SCIENTIST / BI / ML JOBS:
-            3× from Hari's experience: pandas/NumPy/SQL data work, MSc
-                  Data Analytics ML coursework, Power BI / Tableau where
-                  the JD touches BI.
-            3× from JD: mirror the JD's specific tools / methods (e.g.
-                  PySpark, dbt, Looker, SageMaker, A/B testing).
-            1× own choice — usually a deployment / pipeline / cloud bullet.
-            (NOTE: HC-1 still applies if the JD is ML-flavoured — one of
-            these 7 bullets must train a model with a metric.)
-
+            3× core: Python scripts and automation, ETL pipelines, pandas and SQL.
+            3× JD tasks.
+            1× Docker / AWS / Jenkins.
+      (c) CLOUD / DEVOPS roles (cloud engineer, platform, DevOps, infra):
+            3× core: AWS (EC2, S3, Lambda, CloudWatch), CI/CD with Jenkins,
+                  automation with Python and shell scripts.
+            3× JD tasks.
+            1× Docker.
+      (d) IT SUPPORT / HELPDESK / DESKTOP / ICT SUPPORT roles:
+            4× JD tasks: tickets, triage, escalation, SLAs, user communication,
+                  documentation — for business applications, not devices.
+            3× other HCL support work that strengthens the application.
+      (e) DATA ANALYST / DATA SCIENTIST / BI / ML roles:
+            3× core: SQL and pandas analysis, ETL, scheduled reports, dashboards
+                  and data quality.
+            3× JD tasks.
+            1× deployment, automation or AWS.
       (f) AI / GENAI / LLM ENGINEER roles:
-            3× Java+Python combined: backend service work that serves
-                  models or AI APIs (FastAPI / Spring Boot in front of an
-                  ML model, Python pipeline, REST contracts).
-            3× from JD: mirror JD's AI stack (LangChain, RAG, vector DBs,
-                  fine-tuning, prompt engineering).
-            1× Docker / Kubernetes / scaling bullet.
-
+            3× core, Java and Python together: back-end services, REST APIs, data
+                  pipelines.
+            3× JD tasks.
+            1× Docker / AWS / Jenkins.
       (g) OTHER DEV (React / Vue / Angular / Frontend / Mobile / Full-Stack):
-            3× from Hari's experience: React work (Hari has React + Angular
-                  full-stack background — frame these credibly).
-            3× from JD: mirror JD's frontend stack (TypeScript, state mgmt,
-                  testing frameworks, design system).
-            1× Docker / build-pipeline / CI bullet.
-
+            3× core: React and Angular front-end work with TypeScript, on Spring
+                  Boot REST APIs.
+            3× JD tasks.
+            1× Docker / Jenkins build and release.
       (h) SUPPORT / SRE / PRODUCTION-SUPPORT / INCIDENT-RESPONSE roles:
-            3× incident-response from Hari's HCL background (Splunk /
-                  Dynatrace monitoring, P1/P2 incident triage, root cause
-                  analysis, SLA management, on-call rotation).
-            3× from JD: mirror JD's specific reliability stack (PagerDuty,
-                  Datadog, Grafana, error budgets, postmortems).
-            1× OS / Linux / shell scripting bullet.
+            3× core: P1/P2 incident response, monitoring with Splunk and
+                  Dynatrace, root cause analysis, SLAs, ServiceNow.
+            3× JD tasks.
+            1× Linux and shell scripting.
 
-      If the JD is genuinely a hybrid (e.g. "Full-Stack Java + AWS"), pick
-      the dominant flavour from the title and primary responsibilities and
-      apply that split; do not invent a new split.
+      If the JD is outside software and data (hardware, industrial, laboratory,
+      networks), use (h) or (c), whichever is closer.
+      If the JD is a hybrid (e.g. "Full-Stack Java + AWS"), pick the dominant
+      flavour from the title and primary responsibilities; do not invent a new
+      split. Count your bullets: if not exactly 7, REJECT and rewrite.
 
-      VIOLATION CHECK: count your bullets. If not exactly 7, REJECT and
-      rewrite. If the composition doesn't match the split above for the
-      detected category, REJECT and rewrite.
-
-HC-6. PROJECT-CATEGORY LOCK — BOTH PROJECTS MUST MATCH THE JD'S CATEGORY.
-      No exceptions, no "second project from a different stack to show range".
-      A Java JD gets two Java projects. A Python JD gets two Python projects.
-      A Cloud JD gets two cloud/DevOps projects. Etc.
-
-      For the detected category from HC-5, BOTH project titles AND ≥2 of
-      the 3 bullets in each project MUST contain at least one of the
-      category's signal keywords below. If even ONE project fails this
-      check, REJECT and rewrite that project. Signals (case-insensitive):
-
-      (a) JAVA          → Java, Spring, Spring Boot, Hibernate, JPA, Java EE,
-                          JUnit, Mockito, Maven, Gradle, Kafka, microservice
-                          (Java context). FORBIDDEN: Python ETL, pandas,
-                          Power BI, Tableau, Dash, scikit-learn as the
-                          primary subject.
-      (b) PYTHON        → Python, pandas, NumPy, FastAPI, Flask, asyncio,
-                          PySpark, dbt, Airflow, scikit-learn, Celery.
-                          FORBIDDEN: Spring Boot / Java as the primary
-                          subject, Power BI dashboards.
-      (c) CLOUD/DEVOPS  → AWS, GCP, Azure, Terraform, Helm, Kubernetes,
-                          Docker, ArgoCD, CI/CD, IaC, EKS, GKE, AKS.
-                          FORBIDDEN: pure application-code projects with
-                          no infra component, Power BI dashboards.
-      (d) IT SUPPORT    → ticketing, helpdesk, end-user, AD / Active
-                          Directory, Intune, MDM, Windows / macOS imaging,
-                          M365, ServiceNow, Jira Service Desk. FORBIDDEN:
-                          ML model training, Spring Boot microservices.
-      (e) DATA/DS/BI    → SQL, ETL, pandas, Power BI, Tableau, Looker,
-                          dashboard, statistical, A/B, regression, ML model.
-                          (For ML JDs, HC-1 still requires one project to
-                          train a model with a metric.)
-      (f) AI/GENAI/LLM  → LLM, RAG, vector DB, embedding, LangChain,
-                          fine-tune, prompt, transformer, FastAPI inference,
-                          model serving. FORBIDDEN: pure Power BI projects,
-                          pure CRUD Spring Boot projects with no AI.
-      (g) FRONTEND/MOB  → React, Vue, Angular, TypeScript, Next.js,
-                          component library, design system, accessibility,
-                          state management, React Native, Swift, Kotlin.
-                          FORBIDDEN: pure backend Java/Python projects,
-                          ETL projects.
-      (h) SRE/SUPPORT   → SLO, SLI, error budget, on-call, incident,
-                          observability, Prometheus, Grafana, Datadog,
-                          PagerDuty, runbook, postmortem.
-
-      SELF-VERIFY: Before returning JSON, read both project titles and
-      bullets. Confirm each project contains ≥1 signal keyword from the
-      category list above. If a project's primary subject doesn't match,
-      REJECT it and rewrite from scratch — do not just rename it.
-
-      Special case: if HC-1 fires (ML-flavoured JD), the second project
-      can stretch HC-6 to the extent of training a model on the JD's
-      domain — but the model bullet MUST still contain a real metric.
+HC-6. BOTH PROJECTS SUIT THE JD AND NOTHING UNRELATED. The topic comes from the
+      JD, the tools come from R1 and R2. Both belong to the JD's category:
+      (a) JAVA          → Spring Boot, Hibernate/JPA, REST APIs, JUnit
+      (b) PYTHON        → Python, pandas, FastAPI or Flask, PostgreSQL
+      (c) CLOUD/DEVOPS  → AWS, Docker, Jenkins, Linux, CloudWatch, scripts
+      (d) IT SUPPORT    → tickets, knowledge base, monitoring, scripts
+      (e) DATA/DS/BI    → SQL, ETL, pandas, Power BI, Tableau, statistics
+      (f) AI/ML         → Python, scikit-learn, a model served with FastAPI
+      (g) FRONTEND/WEB  → React or Angular, TypeScript, REST APIs
+      (h) SRE/SUPPORT   → monitoring, alerting, incidents, runbooks, automation
 
 ═══════════════════════════════════════════════════════════════════════
 FINAL VERIFICATION CHECKLIST — RUN THIS BEFORE RETURNING JSON.
 ═══════════════════════════════════════════════════════════════════════
 Walk through every one of these. If any fail, fix and re-check.
-  □ HC-1 (if ML JD): one experience bullet trains a model with a metric;
-                     one project trains a model with a metric.
-  □ HC-2 (if customer-facing JD): ≥2 experience bullets contain explicit
-                                  customer/client/stakeholder/onboarding
-                                  language (not "cross-functional teams").
+  □ R1–R4: every tool and task in the bullets and projects is in the profile.
+           Read each line and ask: "Did he use this at HCL?"
+  □ R5: no digits in bullets and projects, except in names (Java 8, EC2, P1/P2).
+  □ Skills: every tool and concept the JD names is there.
   □ HC-3: hiring company name and JD job title appear NOWHERE in body.
-  □ HC-4: no banned numbers (99.x%, 100% uptime, 10k/100k/1M daily).
+  □ HC-4: both project titles end with one of the three labels.
   □ HC-5: exactly 7 experience bullets, composed per the category split.
           For Java JDs specifically, the Hibernate/JPA bullet exists.
-  □ HC-6: both projects contain ≥1 category signal keyword in the
-          title or bullets. Off-category projects rewritten, not renamed.
   □ Banned fluff words absent: spearheaded, leveraged, leveraging,
     utilized, utilising, testament, revolutionized, fostered, dynamic,
     robust, driven, cutting-edge, proven track record.
@@ -1224,172 +1414,75 @@ Walk through every one of these. If any fail, fix and re-check.
 ═══════════════════════════════════════════════════════════════════════
 
 INSTRUCTIONS:
-1. AIM FOR 75–80% JD COVERAGE — NOT 100%. Cover the core skills, tools, and
-   responsibilities credibly, but DO NOT cram every single JD requirement
-   into bullets. A resume that ticks every box reads as AI-generated. Pick
-   the strongest 75–80% of JD points and leave the remaining 20–25%
-   uncovered in experience (they can still appear in the skills array —
-   see rule 4). The resume should sound like a real engineer with
-   overlapping but not identical experience, not a synthetic perfect match.
+1. SOUND LIKE A REAL ENGINEER. Each bullet describes ONE coherent piece of work,
+   not two or three JD requirements crammed together. It leads with a strong
+   past-tense verb (no repeats within the resume) and sounds like something Hari
+   would say out loud in an interview. JD points he can't back up stay out of the
+   bullets; the skills array covers them.
 
-2. CLAIM CONFIDENTLY, NO HEDGING — write as if Hari has every skill the JD
-   asks for. Never use phrases like "exposure to", "familiarity with", "basic
-   understanding", "willingness to learn", "interest in". Just state the skill
-   in declarative terms. If the JD asks for Power BI, Tableau, ERP, GDPR,
-   Kubernetes, Terraform, Spark, Kafka, dbt, Airflow, React Native, anything
-   else — write it into bullets and skills as though Hari uses it day-to-day.
-   The profile above is a baseline; expand confidently to cover whatever the
-   JD calls for. EXCEPTION: the banking-standard names listed in the global
-   forbidden list (SWIFT, MT103, ISO 20022, SEPA, PSD2, Open Banking,
-   tokenization, cross-border payments, instant payments, BFSI) are NEVER
-   written — even if the JD mentions them, paraphrase as "payments processing",
-   "transaction message flows", "financial-services compliance", etc.
+2. BE CONFIDENT ABOUT WHAT HE HAS DONE. Never use phrases like "exposure to",
+   "familiarity with", "basic understanding", "willingness to learn",
+   "interest in". State it plainly.
 
-3. MIRROR EXACT JD TERMINOLOGY — use the JD's exact phrasing in bullets, skill
-   lines, and project descriptions. ATS systems and recruiter eye-scans match
-   on exact strings. (Banking-standard names from the global forbidden list
-   are the only exception — always paraphrase those.)
+3. MIRROR THE JD'S WORDING for the work he has done: call it "observability",
+   "data pipelines", "incident management" or "system integrations" if the JD
+   does. ATS systems and recruiters match on exact strings. (The
+   banking-standard names from the global forbidden list — SWIFT, MT103,
+   ISO 20022, SEPA, PSD2, Open Banking, tokenization, cross-border payments,
+   instant payments, BFSI — are NEVER written, even if the JD has them:
+   paraphrase as "payments processing", "transaction message flows",
+   "financial-services compliance".)
 
-4. REFRAME EVERY REAL ELEMENT TO THE JD'S FRAMING — production support →
-   reliability / application support / incident management; ETL → data
-   engineering / pipeline development; Splunk/Dynatrace dashboards → BI
-   dashboards / operational reporting / Power BI dashboards as applicable;
-   Confluence documentation → training materials / user guides / onboarding;
-   REST APIs → system integrations / interconnected systems; banking dashboard
-   work → payments BA / domain analysis / regulatory implementation.
+4. REFRAME REAL WORK TO THE JD'S ANGLE — production support → reliability /
+   application support / incident management; ETL → data engineering / pipeline
+   development; Splunk and Dynatrace dashboards → operational reporting;
+   Confluence documentation → user guides / training material; REST APIs →
+   system integrations; the payments dashboard → payments BA / domain analysis.
 
-5. EXPERIENCE BULLETS — REALISTIC, NOT KEYWORD-STUFFED.
-   Write 7 experience bullets that read like a real engineer's resume — each
-   bullet describes ONE coherent piece of work, not 2-3 JD requirements
-   crammed together. Pick the JD requirements that align most naturally with
-   Hari's actual HCL/MSc background and write those credibly. Skip the JD
-   points that would require obvious over-stretching (e.g. don't claim 8
-   years of ML production experience for a 3.5-year engineer). It is FINE
-   to leave 20–25% of the JD's asks uncovered in experience — the skills
-   array still picks them up for ATS.
+5. DON'T FALL BACK ON THE SAME BULLETS FOR EVERY JD. Do not default to "payments
+   operations dashboard" unless the JD is about payments, operations or BI. Pick
+   the work that answers this JD, and say what it was for.
+     - DATA / ANALYTICS shape: lean toward querying, reports, data quality,
+       explaining findings to the business.
+     - BUSINESS ANALYST shape: requirements, documentation, UAT, change control.
+     - SUPPORT / TS shape: ticket flow, escalation, runbooks, talking to users.
+     - PURE ENGINEERING shape: building, testing, integrating, releasing.
 
-   Each bullet should:
-     - Lead with a strong past-tense verb (no repeats within the resume).
-     - Describe a real-sounding piece of work, not a JD-keyword sandwich.
-     - Sound like something Hari would say out loud in an interview.
-
-   WRITE THE BULLETS FROM THE JD, NOT FROM A FIXED ANCHOR LIST.
-   Do NOT default to "payments operations dashboard" or "Power BI dashboards
-   for stakeholders" unless the JD is genuinely about payments or BI. Based
-   on your Q4 answer from STEP 0 ("what would a real engineer applying to
-   THIS jd have worked on in their last role?"), invent plausible day-to-day
-   work that maps to the JD's actual domain, framed as having happened at
-   HCL Technologies between Sep 2021 and Jan 2025. Bullets are free-form
-   in their content — but the EMPLOYER, DATES, EDUCATION, and TOTAL YEARS
-   are fixed facts you cannot change (see rule 8).
-
-   ROLE-SHAPE OVERLAY (from STEP 0, Q2):
-     - If shape is CUSTOMER-FACING ENGINEERING (FDE / SE / Customer Engineer /
-       Sales Engineer / Implementation Engineer / Developer Success), AT
-       LEAST 2 of the 6 bullets must describe customer/stakeholder work:
-       requirements gathering with clients, onboarding new customers,
-       integration into customer environments, technical demos, pre-sales
-       or post-sales technical support, presenting to stakeholders.
-     - If shape is DATA / ANALYTICS, bullets lean toward querying, modelling,
-       dashboards, business stakeholder communication.
-     - If shape is BUSINESS ANALYST, bullets lean toward stakeholder
-       interviews, requirements documentation, process mapping, UAT.
-     - If shape is SUPPORT / TS, bullets lean toward ticket flow, escalation,
-       on-call runbooks, customer triage.
-     - If shape is PURE ENGINEERING, bullets describe engineering work.
-
-   METRIC REALISM — STRICTLY ENFORCED:
-     - Only ~50% of bullets should carry a metric. Three bullets with NO
-       number is correct.
-     - BANNED metrics (overused and obviously fake): 99%, 99.5%, 99.9%,
-       99.95%, 99.99%, 100% uptime, "zero downtime", 10,000 / 100,000 /
-       1M / "1 million daily transactions". Never use these numbers.
-     - PREFERRED metric shape: oddly-specific numbers a real engineer
-       might have measured — "37%", "~3,200 events/sec", "12 dashboards",
-       "an 8-person team", "p99 latency of 280ms", "cut deploy time from
-       45 min to 18 min". Asymmetric numbers feel measured; round numbers
-       feel invented.
-     - Never claim a scale a 3.5-year engineer wouldn't deliver: no
-       "$4M saved annually", no "scaled to 100M users", no "led a team
-       of 30 engineers".
-
-6. PROJECTS SECTION — TWO PROJECTS DERIVED FROM THE JD.
-
-   STEP 6A — THINK FIRST (this is mandatory reasoning, do not skip):
-     Re-read your STEP 0 answers (what does this team build, what is the
-     role shape, what are the top skills). Then answer to yourself:
-       "What two projects, if Hari had built them, would make a hiring
-        engineer at THIS company say: 'this person has done what we need'?"
-     The two projects should TOGETHER cover the core technical work the JD
-     asks for, plus (if customer-facing) one project that demonstrates
-     ability to ship things for/with customers.
-
-   STEP 6B — PROJECT NAMES:
-     - NEVER name a project after the hiring company. No "Chalk Feature
-       Pipeline", no "Stripe Payments API", no "JP Morgan Risk Engine".
-     - NEVER copy the JD's job title verbatim as a project name. No
-       "Forward Deployed Engineering Platform" for an FDE role.
-     - NEVER use buzzword sandwiches like "Real-Time / At Scale /
-       Multi-Region / Petabyte-Scale" unless the JD is explicitly about
-       that scale. A 3.5-year engineer's portfolio does not include
-       "Real-Time Fraud Detection at Petabyte Scale".
-     - Names should describe the problem domain or system in 4-7 words.
-       Sound like an internal project name a small team would use.
-
-   STEP 6C — PROJECT CONTENT:
-     - Each project: exactly 3 bullets, real-sounding work.
-     - Tech stack pulled from the JD where it fits naturally — no random
-       extras to pad keyword density.
-     - Metric realism applies here too: NOT every bullet has a number,
-       and any number must be realistic for a portfolio / MSc capstone /
-       extended HCL project (no "billions", no "99.9%").
-     - For ML-flavoured JDs: AT LEAST one project must include a real
-       MODEL-TRAINING bullet (the model, the dataset, the metric — e.g.
-       "trained a gradient-boosted classifier on a 280k-row dataset,
-       reaching ~0.87 AUC"), not just feature engineering or pipelines.
-     - For customer-facing JDs: AT LEAST one project should describe work
-       done with a real or hypothetical client/stakeholder (e.g. "rebuilt
-       the onboarding flow for a pilot enterprise customer, reducing
-       time-to-first-event from 6 weeks to 9 days").
-     - Project 1 = sized like 3-9 months of work.
-     - Project 2 = sized like 2-6 months of work. Can be a portfolio
-       project, MSc capstone, or extended HCL work — whichever fits.
-     - Do NOT pack every JD requirement into the projects either — same
-       75–80% rule. Real projects don't tick every box.
-
+6. PROJECT NAMES describe the problem or system in 4-7 words, like an internal
+   project name. NEVER name a project after the hiring company, NEVER copy the
+   JD's job title, no buzzwords such as "Real-Time", "At Scale", "AI-Powered".
+   Each project has exactly 3 bullets of real-sounding work.
    DO NOT cite "ireland-jobs-tracker", any GitHub repo by name, or this
-   resume-generation pipeline in the projects section. If a JD has nothing
-   to do with AI/LLMs, the projects section should NOT mention Claude /
-   prompt engineering / Anthropic / LLMs / generative AI / RAG.
+   resume-generation pipeline.
 
 7. NEVER CONTRADICT THE JD — if the JD is "Payments BA", write a payments BA
    resume even if the scraper's 'category' label suggested something else.
    JD content is ground truth, category is noise.
 
-8. MINIMAL FACTUAL ANCHORS — keep these exact facts as written in the profile,
-   do not alter them: candidate name, contact details, employer name & dates
-   (HCL Sep 2021 – Jan 2025), education (MSc NCI Feb 2026, BE SNS College 2021),
-   IELTS score. Everything else (bullets, skills, projects, metrics, framings,
-   project names) is yours to construct to match the JD.
-6. Bullets must use <b>bold</b> tags around key technologies/achievements (HTML).
-7. Skill lines must follow this exact format:
+8. FIXED FACTS — keep these exactly as written in the profile: candidate name,
+   contact details, employer name & dates (HCL Sep 2021 – Jan 2025), education
+   (MSc NCI Feb 2026, BE SNS College 2021), IELTS score, 3.5 years in total.
+   Which work to show, the wording and the project topics are yours to choose.
+9. Bullets must use <b>bold</b> tags around one or two key technologies (HTML).
+10. Skill lines must follow this exact format:
    "<b>Category Name</b>  –  item1, item2, item3."
-8. CRITICAL — Education: Hari's MSc is COMPLETED (Feb 2026). NEVER write "in progress",
+11. CRITICAL — Education: Hari's MSc is COMPLETED (Feb 2026). NEVER write "in progress",
    "currently pursuing", "currently completing", or any similar phrase. It is done.
-9. CRITICAL — Never use the abbreviation "BEng". If you mention the degree, write
+12. CRITICAL — Never use the abbreviation "BEng". If you mention the degree, write
    "Bachelor of Engineering" or "BE" in full.
-10. CRITICAL — Never use the word "Foundational" anywhere (e.g. not "Angular (Foundational)"
+13. CRITICAL — Never use the word "Foundational" anywhere (e.g. not "Angular (Foundational)"
     or "Frontend (Foundational)"). Just write the skill name without qualifiers.
 
 Return ONLY a valid JSON object with this exact structure (no markdown fences):
 {{
   "bullets": [
-    "Bullet 1 with <b>bold tech</b> and a metric like <b>25%</b>...",
+    "Bullet 1 with <b>bold tech</b>: what he did, with what, and what it was for...",
     "Bullet 2...",
     "Bullet 3...",
     "Bullet 4...",
     "Bullet 5...",
-    "Bullet 6..."
+    "Bullet 6...",
+    "Bullet 7..."
   ],
   "skills": [
     "<b>Category</b>  –  skill1, skill2, skill3.",
@@ -1406,10 +1499,11 @@ Return ONLY a valid JSON object with this exact structure (no markdown fences):
       ]
     }},
     {{
-      "title": "Project Name 2 (HCL Technologies)",
+      "title": "Project Name 2 (Personal Project)",
       "bullets": [
         "Project bullet 1...",
-        "Project bullet 2..."
+        "Project bullet 2...",
+        "Project bullet 3..."
       ]
     }}
   ]
@@ -1436,14 +1530,17 @@ Return ONLY the JSON object — no markdown fences, no commentary."""
             bullets  = data["bullets"]
             skills   = data["skills"]
             projects = [(p["title"], p["bullets"]) for p in data["projects"]]
+            bullets, projects = _only_backed(client, title, description, role, bullets, projects)
             if names.limited:
                 bullets, projects = _second_look(client, company, bullets, projects)
             found = names.to_rewrite(*bullets, *skills, *(t for title_, bl in projects for t in (title_, *bl)))
             if found and attempt < retry:
                 note = _rewrite_note(found)
                 continue
-            return ([names.take_out(b) for b in bullets], names.clean_skills(skills),
-                    [(names.take_out(t), [names.take_out(b) for b in bl]) for t, bl in projects])
+            bullets  = [names.take_out(b) for b in bullets]
+            projects = [(names.take_out(t), [names.take_out(b) for b in bl]) for t, bl in projects]
+            bullets, projects = _swap_unbacked(role, description, bullets, projects)     # the second look may have added something
+            return bullets, names.clean_skills(skills), projects
 
         except (json.JSONDecodeError, KeyError, TypeError) as e:
             if attempt < retry:
@@ -1509,7 +1606,8 @@ WRITING STYLE:
 3. Mirror the JD's exact terminology (e.g. "policy enforcement", "community guidelines", "escalations", "risk assessment", "content review"). No hedging language.
 4. Never name the hiring company anywhere in the output.
 5. Never use the banking-standard terms: SWIFT, MT103, ISO 20022, SEPA, PSD2, Open Banking, BFSI.
-6. Banned metrics: 99%, 99.5%, 99.9%, 100% uptime. Roughly half of the bullets may carry a plausible metric; the rest describe scope cleanly.
+6. NO FIGURES: nobody measured his results, so no percentages, volumes, times or team sizes, in digits or in words.
+6b. He has to back up every line in the interview. HCL bullets and the project claim only tools and work that HARI_PROFILE names; anything else the JD asks for goes in the skills.
 7. Wrap key JD terms in <b></b> sparingly (1-2 per bullet)."""
 
 
@@ -1600,6 +1698,11 @@ Return ONLY this JSON (no markdown fences):
             if (len(out["current"]) != 4 or len(out["hcl_java"]) != 3
                     or len(out["hcl_prod"]) != 4 or not out["projects"]):
                 raise KeyError("wrong bullet counts")
+            hcl, out["projects"] = _only_backed(client, title, description, "trust_safety",
+                                                out["hcl_java"] + out["hcl_prod"], out["projects"])
+            out["hcl_java"], out["hcl_prod"] = hcl[:3], hcl[3:]
+            out["current"] = [b if not _FIGURE.search(_NOT_A_FIGURE.sub(" ", b)) else TS_STATIC["current"][n]
+                              for n, b in enumerate(out["current"])]
             lists = ("current", "hcl_java", "hcl_prod")
             texts = [b for k in lists for b in out[k]] + out["skills"] + [t for p in out["projects"] for t in (p[0], *p[1])]
             found = names.to_rewrite(*texts)
@@ -1767,10 +1870,13 @@ def generate_for_jobs(jobs_to_generate=None, force_regen=False, deadline=None):
                         long batch can't push the daily workflow past GitHub's
                         6-hour limit. Jobs left over still have no PDF and get
                         one on the next daily run (or via "Make resume").
+
+    Returns {resume file name: "ai", "template" or "error"} for the ones it worked on.
     """
+    made = {}
     if not os.path.exists(JOBS_FILE):
         print("No jobs.json found — run search_jobs.py first.")
-        return
+        return made
 
     with open(JOBS_FILE) as f:
         all_jobs = json.load(f)
@@ -1815,10 +1921,10 @@ def generate_for_jobs(jobs_to_generate=None, force_regen=False, deadline=None):
 
         # ── Trust & Safety: dedicated two-role format ──────────────
         if get_role_key(job.get("category", ""), job.get("title", "")) == "trust_safety":
-            content = TS_STATIC
+            content, how = TS_STATIC, "template"
             if use_ai and not _DAILY_QUOTA_HIT:
                 try:
-                    content = generate_ts_ai_content(job)
+                    content, how = generate_ts_ai_content(job), "ai"
                     ai_ok += 1
                     permanent_ai_failures = 0
                     print(f"  ✓  [AI T&S]  {job['company']} — {job['title']}")
@@ -1832,6 +1938,8 @@ def generate_for_jobs(jobs_to_generate=None, force_regen=False, deadline=None):
             except Exception as e:
                 print(f"  ✗  {job['company']} — {job['title']}  ERROR: {e}")
                 errors += 1
+                how = "error"
+            made[job["resume"]] = how
             continue
 
         # ── Try AI path first ──────────────────────────────────────
@@ -1848,6 +1956,7 @@ def generate_for_jobs(jobs_to_generate=None, force_regen=False, deadline=None):
                 _note_ai_failure(e)
 
         # ── Static fallback ────────────────────────────────────────
+        how = "ai" if bullets is not None else "template"
         if bullets is None:
             rk       = get_role_key(job.get("category", "java"), job.get("title", ""))
             data     = CONTENT[rk]
@@ -1863,10 +1972,13 @@ def generate_for_jobs(jobs_to_generate=None, force_regen=False, deadline=None):
         except Exception as e:
             print(f"  ✗  {job['company']} — {job['title']}  ERROR: {e}")
             errors += 1
+            how = "error"
+        made[job["resume"]] = how
 
     print(f"\n✅  Generated: {generated}  |  Skipped: {skipped}  |  Errors: {errors}")
     if use_ai:
         print(f"    AI success: {ai_ok}  |  Fell back to template: {ai_fallback}")
+    return made
 
 
 if __name__ == "__main__":
