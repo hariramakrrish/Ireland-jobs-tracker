@@ -620,10 +620,11 @@ _EMPLOYER = r"\b(?i:accenture)\b"
 _CLIENT   = (r"(?:\b(?:Meta|META)\b(?!-|\s+(?:tags?|descriptions?|data|analys[ei]s|learning|programming|model\w*)\b)"
              r"|\b(?i:facebook|instagram|whatsapp|oculus)\b)")
 _CLIENT   = rf"{_CLIENT}(?:(?:\s*[,/&]\s*|\s+)(?:(?:and|or)\s+)?{_CLIENT})*"      # "Facebook, Instagram and WhatsApp"
-_CLIENT_PRODUCTS = [          # what an ad's mentions of them turn into
+_PRODUCTS = [                 # product names, and what they turn into
     (r"\b(?:Meta|Oculus)\s+(?:Quest|Rift)\b(?:\s+(?:\d\w?|Pro)\b)?", "VR headset"),
     (r"\b(?i:meta|facebook|instagram)(?:\s*(?:,|/|&|and)\s*(?i:meta|facebook|instagram))*\s+(?i:ads?)\b(?:\s+(?i:manager)\b)?",
      "social media ads"),
+    (r"(?:\bAWS\s+)?\bEuropean Sovereign Cloud\b", "sovereign cloud"),      # new in 2026: he can't have run it at HCL
 ]
 
 # Companies whose name is also a technology he can list as a skill. The name may
@@ -734,7 +735,7 @@ class ForbiddenNames:
 
     def take_out(self, text):
         """The same text without the names, still readable."""
-        for rx, words in _CLIENT_PRODUCTS:
+        for rx, words in _PRODUCTS:
             text = re.sub(rx, words, text)
         for rx, words in self.blocked:
             text = re.sub(rf"<b>\s*({rx}(?:['’]s)?)\s*</b>", r"\1", text)
@@ -778,23 +779,29 @@ _SECOND_LOOK = """You check a resume before it goes to {company}.
 
 The candidate has NEVER worked at {company}. All of this was done at HCL Technologies, an IT services firm, for banks and other enterprise clients, or in his own projects.
 
-Read each line as a recruiter at {company} would. A line is WRONG if it reads as work done inside {company}:
+Read each line as a recruiter at {company} would. A line is WRONG only if it reads as work done inside {company}:
 - building, running, testing, supporting or improving one of {company}'s own products, services, platforms, data centres or internal tools, even when the line doesn't name {company}
 - contributing to an open-source project that {company} runs
 - working with, or being trained by, {company}'s teams, engineers or technicians
 - selling {company}'s products or supporting {company}'s customers
 - a title with a remark such as "({company} context)"
-Wrong at Amazon: "Contributed to a new AWS Simple Email Service backend", "Reviewed code within the Direct Connect service", "Automated deployments for the European Sovereign Cloud", "Shipped new DynamoDB features".
+Wrong at Amazon: "Contributed to a new AWS Simple Email Service backend", "Reviewed code within the Direct Connect service", "Shipped new DynamoDB features".
 
-A line is FINE if he only uses {company}'s products as any customer does, or if it is general work.
-Fine at Amazon: "Deployed Docker containers to AWS EC2", "Processed files in S3 with Lambda", "Monitored services with CloudWatch", "Built a high-volume email delivery service in Java".
+Using {company}'s products as a tool is FINE, and those lines must stay exactly as they are: the recruiter is looking for them. General work is fine too.
+Fine at Amazon: "Containerized services with Docker and deployed them to AWS EC2", "Processed files in S3 with AWS Lambda", "Monitored services with AWS CloudWatch", "Built a high-volume email delivery service in Java".
 
-Rewrite every WRONG line: the same kind of work, the same skills, about the same length, in general terms that no longer point to {company}'s own product ("Reviewed code for a private network connectivity service"). Never write "{company}" or "the company" in it. Keep the <b> tags. Leave out every line that is fine.
+Most resumes have 0 to 5 wrong lines. For each WRONG line, first say in a few words what makes it inside work, then rewrite it: the same kind of work, skills and length, in general terms that no longer point to {company}'s own product ("Reviewed code for a private network connectivity service"). Keep the tools he used, such as AWS EC2 or S3, and the <b> tags. Never write "the company".
 
 LINES:
 {lines}
 
-Answer with JSON only: {{"rewrite": [{{"line": 3, "text": "the new line"}}]}}, or {{"rewrite": []}} if every line is fine."""
+Answer with JSON only: {{"rewrite": [{{"line": 3, "why": "reviews code of their Direct Connect service", "text": "the new line"}}]}}, or {{"rewrite": []}} if no line is wrong."""
+
+# "deployed them to AWS EC2": a tool he used, which an Amazon recruiter should see.
+_AWS_AS_A_TOOL = re.compile(
+    r"\b(?:to|on|onto|with|using|via|from|into|in)\s+(?:an?\s+|the\s+)?(?:AWS|Amazon)"
+    r"(?:\s+(?:EC2|S3|EKS|ECS|Lambda|CloudWatch|CloudFormation|SQS|SNS|RDS|DynamoDB|IAM|VPC|Glue|Athena|Redshift|Kinesis|SageMaker)\b"
+    r"(?!\s+(?:runtimes?|platforms?|service|teams?|ecosystem|control|backend|features?|components?)\b)|(?=\s*(?:[,.;]|$)))")
 
 
 def _second_look(client, company, bullets, projects):
@@ -815,7 +822,8 @@ def _second_look(client, company, bullets, projects):
             for fix in json.loads(response.text or "")["rewrite"]:
                 n, new = fix["line"], fix["text"]
                 if (isinstance(n, int) and 1 <= n <= len(lines) and isinstance(new, str)
-                        and 0 < len(new.strip()) <= 2 * len(lines[n - 1]) + 60):
+                        and 0 < len(new.strip()) <= 2 * len(lines[n - 1]) + 60
+                        and ("AWS" in new or not _AWS_AS_A_TOOL.search(re.sub(r"</?b>", "", lines[n - 1])))):
                     lines[n - 1] = new.strip() if new.count("<b>") == new.count("</b>") else re.sub(r"</?b>", "", new).strip()
                     changed += 1
             if changed:
