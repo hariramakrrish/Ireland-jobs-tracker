@@ -9,6 +9,15 @@
  */
 const { createClient } = require('@supabase/supabase-js');
 
+// Statuses that never appear in the list. The rows stay in the table, so the
+// INSERT-only daily sync never resurrects them.
+//   Deleted           cleared with the dashboard's "Clear NLA" button
+//   Archived          taken off the dashboard and out of its totals
+//   Archived-Counted  taken off the list, but still counted in "Opportunities"
+// Archived rows are backed up in web/data/archive/.
+const COUNTED = 'Archived-Counted';
+const HIDDEN  = `("Deleted","Archived","${COUNTED}")`;
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -51,15 +60,21 @@ module.exports = async function handler(req, res) {
     // silently truncate — hiding jobs from the dashboard. We fetch in 1000-
     // row pages via .range() until a short page comes back.
     const PAGE = 1000;
+
+    // Runs alongside the list. If it fails the list is still served, just
+    // without the header.
+    const countedArchived = supabase
+      .from('jobs')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', COUNTED)
+      .then(r => (r.error ? null : r.count), () => null);
+
     let all = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase
         .from('jobs')
         .select(LIST_COLUMNS)
-        // Soft-deleted and archived rows stay in the table (so the INSERT-only
-        // daily sync never resurrects them) but are hidden from the dashboard.
-        // Archived rows are backed up in web/data/archive/.
-        .not('status', 'in', '("Deleted","Archived")')
+        .not('status', 'in', HIDDEN)
         .order('num', { ascending: true })
         .range(from, from + PAGE - 1);
       if (error) {
@@ -69,6 +84,11 @@ module.exports = async function handler(req, res) {
       all = all.concat(data || []);
       if (!data || data.length < PAGE) break;   // last page
     }
+
+    // A header, because the body has to stay a plain array: scripts/live_jobs.py
+    // and the daily snapshot read this endpoint too.
+    const counted = await countedArchived;
+    if (typeof counted === 'number') res.setHeader('X-Archived-Counted', String(counted));
 
     // 10s edge cache with SWR so rapid status changes feel snappy without
     // hitting the DB on every request.

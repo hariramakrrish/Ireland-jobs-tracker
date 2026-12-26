@@ -438,9 +438,10 @@ async function refreshJobsData() {
   try {
     const r = await fetch('/api/jobs?t=' + Date.now());
     if (!r.ok) return;
+    readArchivedCount(r);
     const fresh = await r.json();
     // Skip re-render if data is identical (no point flashing the table for nothing)
-    const sig = JSON.stringify(fresh.map(j => [j.id, j.status]));
+    const sig = JSON.stringify([ARCHIVED_COUNT, fresh.map(j => [j.id, j.status])]);
     if (sig === window.__lastJobsSig) { lastRefreshAt = Date.now(); return; }
     window.__lastJobsSig = sig;
     // Preserve scroll position across the re-render
@@ -483,6 +484,14 @@ const CAT_COLORS = {
 const STATUS_OPTS = ["Not Applied","Applied","Interviewing","Selected","Rejected","No Longer Available"];
 
 let ALL_JOBS = [];
+
+// Old jobs taken off the list still count towards "Opportunities": /api/jobs
+// leaves them out of its rows and sends how many there are in a header.
+let ARCHIVED_COUNT = 0;
+function readArchivedCount(res) {
+  const n = parseInt(res.headers.get("X-Archived-Counted"), 10);
+  if (Number.isFinite(n)) ARCHIVED_COUNT = n;
+}
 
 // pending = changes made locally but not yet confirmed by the API
 // jobs.json is the cross-device source of truth; pending overrides locally
@@ -641,7 +650,7 @@ function showToast(msg, type, duration) {
 
 function renderStats(jobs) {
   const today = new Date().toISOString().slice(0,10);
-  document.getElementById("s-total").textContent    = jobs.length;
+  document.getElementById("s-total").textContent    = jobs.length + ARCHIVED_COUNT;
   document.getElementById("s-applied").textContent  = jobs.filter(j => getStatus(j)==="Applied").length;
   document.getElementById("s-interview").textContent= jobs.filter(j => getStatus(j)==="Interviewing").length;
   document.getElementById("s-rejected").textContent = jobs.filter(j => getStatus(j)==="Rejected").length;
@@ -972,7 +981,7 @@ window.addEventListener("pageshow", (e) => {
 // fresh load (not a BFCache restore — that's handled above).
 function loadJobs() {
   fetch("/api/jobs")
-    .then(r => r.json())
+    .then(r => { readArchivedCount(r); return r.json(); })
     .then(jobs => {
       ALL_JOBS = jobs;
       renderTable(jobs);
