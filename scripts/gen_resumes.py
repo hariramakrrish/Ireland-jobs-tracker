@@ -1105,8 +1105,7 @@ def _ad_words(ad):
 
 
 def _borrowed_from_ad(line, ad):
-    """Words the line shares with the ad and with nothing he has done. One is wording; two or
-    more mean that the ad's own duties are being passed off as his work."""
+    """Words the line shares with the ad and with nothing he has done."""
     return sorted((_words(line) & _ad_words(ad)) - _his_words())
 
 
@@ -1119,13 +1118,29 @@ def _nothing_alike(text, true):
     return len(_words(text) & _words(true)) < min(3, len(_words(true)) // 2)
 
 
+# Words that only make work sound bigger.
+_SOUNDS_BIG = re.compile(r"(?i)\b(?:ensur\w+|enabl(?:ed|es|ing)|facilitat\w+|contribut\w+|demonstrat\w+|showcas\w+|leverag\w+|utili[sz]\w+|harness\w+|streamlin\w+|enhanc\w+|foster\w*|spearhead\w*|architected|engineered|constructed|crafted"
+                         r"|orchestrat\w+|transform(?:ed|ing)|empower\w+|robust|seamless\w*|comprehensive\w*|efficient(?:ly)?|efficiency|effective(?:ly)?|strategic\w*|crucial|vital|pivotal|critical|innovative|scalable|dynamic\w*"
+                         r"|high-quality|high-performance|diverse|advanced|cutting-edge|mirroring|aligning|adhering|driving|delivering|assisting|end-to-end)\b")
+
+
+def _says_more(text, true, ad):
+    """What a line adds to its true line: big words, a word that only the ad has, or a clause."""
+    plain = lambda x: re.sub(r"</?b>", "", x)
+    more  = [m.group(0).lower() for m in _SOUNDS_BIG.finditer(plain(text)) if m.group(0).lower() not in plain(true).lower()]
+    more += [w for w in _borrowed_from_ad(text, ad) if w not in _words(true)]
+    if len(plain(text)) > 1.3 * len(plain(true)) + 25:
+        more.append("a clause that isn't in the TRUE line")
+    return more
+
+
 def _what_is_wrong(line, others, ad):
     """Why a line can't stay as it is: [] if it can."""
     text     = line["text"]
     why      = _cannot_back_up(text, project=not line["hcl"], ad=ad)
-    borrowed = _borrowed_from_ad(text, ad)
-    if len(borrowed) >= 2:
-        why.append("the ad's own duties (" + ", ".join(borrowed[:6]) + ")")
+    more     = _says_more(text, line["true"], ad)
+    if more:
+        why.append("says more than its TRUE line (" + ", ".join(more[:6]) + ")")
     if len(re.sub(r"</?b>", "", text)) < (40 if line["project"] else 60):
         why.append("too short")
     if any(_says_the_same(text, o["text"], 0.75) for o in others):
@@ -1294,29 +1309,6 @@ def _as_projects(lines):
         if l["project"]:
             out.setdefault(l["project"], []).append(l["text"])
     return list(out.items())
-
-
-_TAILOR = """These resume lines are true, but they read the same for every job. Reword each one for the job "{title}", so that it answers the point of the ad given with it.
-- The same work, the same tools, the same client. Add nothing that isn't in the line.
-- Use one to three expressions from the ad's point that are true for the line as well ("system integrations", "business-critical services", "root cause analysis").
-- If the ad's point has nothing to do with the line, leave its words out and write the line in a fresh way.
-- 18 to 32 words. A strong past-tense verb first, a different one for every line. One or two <b> tags. No figures, no "ensuring ...", no "to improve ...".
-
-{lines}
-
-Answer with JSON only: {{"rewrite": [{{"line": 1, "text": "the new line"}}, ...]}}"""
-
-
-def _word_for_the_ad(client, title, lines):
-    """The model likes to copy the work lines. Those copies get a second go, for this ad."""
-    plain  = lambda t: re.sub(r"</?b>", "", t).lower()
-    copies = [l for l in lines if l.get("jd") and difflib.SequenceMatcher(None, plain(l["text"]), plain(l["true"])).ratio() > 0.85]
-    if not copies:
-        return
-    texts = [l["text"] for l in copies]
-    _rewrite_lines(client, _TAILOR.format(title=title, lines="\n".join(f"{n}. {l['text']}\n   AD: {l['jd'][:200]}" for n, l in enumerate(copies, 1))), texts, temperature=0.7)
-    for line, text in zip(copies, texts):
-        line["text"] = text
 
 
 _OTHER_VERBS = {
@@ -1515,11 +1507,9 @@ _WEIGHT = {t: w for w, words in reversed(_SAYS) for t in _terms(words)}
 
 
 def _bold_for(line, ad):
-    """Bold on the one or two terms of the line that the ad uses too."""
+    """Bold on the one or two terms of the line that the ad uses too, or on its first tool."""
     plain, wanted = re.sub(r"</?b>", "", line), set(_terms(ad))
-    found = [m for m in _TO_BOLD.finditer(plain) if set(_terms(m.group(0))) <= wanted][:2]
-    if not found or not ad:
-        return line
+    found = [m for m in _TO_BOLD.finditer(plain) if set(_terms(m.group(0))) <= wanted][:2] or list(_TO_BOLD.finditer(plain))[:1]
     for m in reversed(found):
         plain = plain[:m.start()] + "<b>" + m.group(0) + "</b>" + plain[m.end():]
     return plain
@@ -1707,10 +1697,11 @@ WRITE IT IN THIS ORDER
 2. "bullets": EXACTLY 7, the one that matters most for this JD first. For each:
      "jd"  : one thing this JD asks for, in its own words (7 different things)
      "from": the work line that comes closest (7 different work lines)
-     "terms": 1-3 expressions from that part of the JD that are true for this work
-             line as well ("system integrations", "business-critical services")
-     "text": the work line rewritten around those terms: the same work and tools in
-             a new sentence for this reader. A copy of the work line is a failed answer.
+     "terms": 0-2 words the JD uses for something this work line already says. None is fine.
+     "text": the work line for this reader, in plain words: built, wrote, fixed, checked.
+             Keep its work, its tools and its length, use the terms, leave out what
+             doesn't matter here. Never add a clause, a purpose, a result or a second
+             client. If the line fits as it is, copy it.
    The mix for this kind of job: {mix}
    If the JD is clearly about something else, follow the JD.
    If the job is customer-facing engineering (forward deployed, solutions, customer
@@ -1777,7 +1768,6 @@ Return ONLY this JSON:
 
             data  = json.loads(raw)
             lines = _read_bullets(data["bullets"], work, 7) + _read_projects(data["projects"], projects, 2)
-            _word_for_the_ad(client, title, lines)
             _only_backed(client, title, description, lines, work)
             if names.limited:
                 _second_look(client, company, lines)
@@ -1790,6 +1780,8 @@ Return ONLY this JSON:
                 line["text"] = names.take_out(line["text"])
             _true_lines_back(lines, work, description)     # the last steps may have added something
             _vary_verbs(lines)
+            for line in lines:
+                line["text"] = _bold_for(line["text"], description)
             return [l["text"] for l in lines if not l["project"]], names.clean_skills(skills), _as_projects(lines)
 
         except (json.JSONDecodeError, KeyError, TypeError) as e:
