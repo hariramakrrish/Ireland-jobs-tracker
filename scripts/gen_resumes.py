@@ -12,7 +12,7 @@ Fallback path : Static role-based content banks (no API key needed). Used when
 
 Layout: Vishnu-format, Times font, A4.
 """
-import functools, os, re, json, time
+import difflib, functools, os, re, json, time
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.units import cm
@@ -249,10 +249,12 @@ CONTENT = {
         ("Automated ETL and Reporting Pipeline (HCL Technologies)", [
             "Built a <b>Python</b> pipeline that extracts data from several databases, cleans it with pandas and loads it into PostgreSQL.",
             "Scheduled daily runs in <b>Jenkins</b> with logging, retries and an alert when a load fails.",
+            "Checked totals against the source systems before each report went out.",
         ]),
         ("Data Access API (Personal Project)", [
             "Developed a <b>FastAPI</b> service that serves cleaned datasets from PostgreSQL to other applications.",
             "Added request validation, structured logging and automated tests, and packaged the service with <b>Docker</b>.",
+            "Documented each endpoint with example requests, so that other developers can use it without help.",
         ]),
     ],
 },
@@ -280,10 +282,12 @@ CONTENT = {
         ("Business Performance Dashboard (MSc Data Analytics)", [
             "Built an interactive <b>Power BI</b> report on a star-schema data model, with DAX measures for the main KPIs.",
             "Cleaned and combined the source data in <b>Power Query</b> and SQL, with checks for missing and duplicate records.",
+            "Added filters and detail pages, with short notes on what the figures mean for the business.",
         ]),
         ("Customer Behaviour Analysis (MSc Data Analytics)", [
             "Explored customer transaction data in <b>Python</b> (pandas, NumPy) and R to find segments and buying patterns.",
             "Compared the segments with statistical tests and presented the results in <b>Tableau</b>.",
+            "Wrote up the method, the limits of the data and the recommendations in a short report.",
         ]),
     ],
 },
@@ -316,6 +320,7 @@ CONTENT = {
         ("Demand Forecasting Analysis (MSc Data Analytics)", [
             "Modelled monthly demand as a <b>time series</b> in Python and R, and compared the forecasts with a simple baseline.",
             "Presented the forecasts and their uncertainty in a <b>Tableau</b> dashboard.",
+            "Checked where the forecast was wrong and explained when it shouldn't be trusted.",
         ]),
     ],
 },
@@ -348,6 +353,7 @@ CONTENT = {
         ("Anomaly Detection in Transaction Data (MSc Data Analytics)", [
             "Engineered features from transaction records in <b>pandas</b> and SQL, and flagged unusual transactions with an isolation forest.",
             "Visualised the flagged cases in <b>Power BI</b>, so that reviewers can start with the most unusual ones.",
+            "Compared the result with simple rules to see what the model adds.",
         ]),
     ],
 },
@@ -375,10 +381,12 @@ CONTENT = {
         ("Payments Operations Monitoring (HCL Technologies)", [
             "Supported a payments operations dashboard for a financial-services client, with alerts for failed and stuck payment messages.",
             "Built <b>Splunk</b> searches and dashboards for error trends and slow services, used in daily health checks.",
+            "Documented what each alert means and what to check first in Confluence runbooks.",
         ]),
         ("Health Check and Log Analysis Automation (HCL Technologies)", [
             "Wrote <b>Python</b> and shell scripts that check services and scan logs for known errors, scheduled with cron.",
             "Added alerts and short summaries for the support team, replacing manual morning checks.",
+            "Kept the scripts in Git and documented each check in Confluence.",
         ]),
     ],
 },
@@ -406,10 +414,12 @@ CONTENT = {
         ("Support Knowledge Base and Ticket Triage (HCL Technologies)", [
             "Grouped recurring tickets and wrote <b>Confluence</b> articles with the steps to solve them.",
             "Agreed triage rules and escalation paths with the development team, so that tickets reached the right people.",
+            "Reviewed closed tickets in <b>ServiceNow</b> to find the issues worth a permanent fix.",
         ]),
         ("Routine Check Automation (HCL Technologies)", [
             "Wrote <b>Python</b> and shell scripts for daily service checks and log reviews, scheduled with cron.",
             "Sent alerts and summaries to the support team when a check failed.",
+            "Kept the scripts in Git and wrote down what to do when a check fails.",
         ]),
     ],
 },
@@ -437,10 +447,12 @@ CONTENT = {
         ("Production Health Check Automation (HCL Technologies)", [
             "Wrote <b>Python</b> and shell scripts that check services after each deployment and on a schedule.",
             "Fed the results into <b>Splunk</b> and CloudWatch alarms, so that failures reached the support team quickly.",
+            "Kept the scripts in Git and described each check in a runbook.",
         ]),
         ("Containerised Microservices Platform (Personal Project)", [
             "Packaged seven <b>Spring Boot</b> services with one Dockerfile each and ran them together with <b>Docker Compose</b>.",
             "Put a <b>Spring Cloud Gateway</b> in front for routing, JWT authentication and circuit breakers, so that one slow service doesn't stop the others.",
+            "Linked the payment service to the fraud-check, account and notification services through <b>OpenFeign</b>.",
         ]),
     ],
 },
@@ -468,10 +480,12 @@ CONTENT = {
         ("Regression Test Automation (HCL Technologies)", [
             "Automated regression checks for Java services with <b>JUnit</b>, Mockito and Python scripts, and added them to the Jenkins pipeline.",
             "Reported failures in Jira with logs and steps to reproduce.",
+            "Reviewed failing tests with the developers and kept the test data up to date.",
         ]),
         ("Data Validation Checks (HCL Technologies)", [
             "Wrote <b>SQL</b> and Python checks that compare records between connected systems and list the differences.",
             "Used the results in UAT sign-off with business stakeholders.",
+            "Scheduled the checks with cron and Jenkins, and sent the differences to the team.",
         ]),
     ],
 },
@@ -499,10 +513,12 @@ CONTENT = {
         ("Payments Operations Dashboard (HCL Technologies)", [
             "Built <b>Angular</b> screens for a payments operations dashboard that shows failed and stuck payment messages.",
             "Loaded data from Spring Boot REST APIs, with filters and search for the operations team.",
+            "Fixed defects found in UAT and supported the screens in production.",
         ]),
         ("Account Overview Web App (Personal Project)", [
             "Built a <b>React</b> and TypeScript app with account, payment and history pages on a Spring Boot microservices back end.",
             "Handled sign-in with <b>JWT</b> and wrote reusable form and table components.",
+            "Showed loading, empty and error states clearly, and tested the pages in the main browsers.",
         ]),
     ],
 },
@@ -1030,10 +1046,17 @@ troubleshooting typical understand update upgrade usable use user valuable value
 work workflow workload write written"""
 
 
+_FILLER = set("""about after against also among another away because been before being between both during each either even ever every from have here into itself just less like
+many more most much must never next once only other over same several should since some such than that their them then there these they this those through
+under until upon very were what when where which while whom whose will with within without would your""".split())
+
+
 def _words(text):
     """The words of a text, cut to a rough stem, so that "monitoring" and "monitors" count as one."""
     out = set()
     for w in re.findall(r"[a-z][a-z'-]{3,}", re.sub(r"</?b>|&\w+;", " ", text).lower()):
+        if w in _FILLER:
+            continue
         w = re.sub(r"(?:ies|ied)$", "y", re.sub(r"(?:ing|ed|es|s|e|ly|ions?)$", "", w)) if len(w) > 4 else w
         out.add(w)
     return out
@@ -1053,8 +1076,8 @@ def _ad_words(ad):
 
 
 def _borrowed_from_ad(line, ad):
-    """Words the line shares with the ad and with nothing he has done. One or two are wording; three
-    or more mean that the ad's own duties are being passed off as his work."""
+    """Words the line shares with the ad and with nothing he has done. One is wording; two or
+    more mean that the ad's own duties are being passed off as his work."""
     return sorted((_words(line) & _ad_words(ad)) - _his_words())
 
 
@@ -1063,17 +1086,23 @@ def _says_the_same(a, b, share=0.6):
     return len(a & b) > share * min(len(a), len(b)) if a and b else False
 
 
+def _nothing_alike(text, true):
+    return len(_words(text) & _words(true)) < min(3, len(_words(true)) // 2)
+
+
 def _what_is_wrong(line, others, ad):
     """Why a line can't stay as it is: [] if it can."""
     text     = line["text"]
     why      = _cannot_back_up(text, project=not line["hcl"], ad=ad)
     borrowed = _borrowed_from_ad(text, ad)
-    if len(borrowed) >= 3:
+    if len(borrowed) >= 2:
         why.append("the ad's own duties (" + ", ".join(borrowed[:6]) + ")")
     if len(re.sub(r"</?b>", "", text)) < (40 if line["project"] else 60):
         why.append("too short")
     if any(_says_the_same(text, o["text"], 0.75) for o in others):
         why.append("repeats another line")
+    if _nothing_alike(text, line["true"]):
+        why.append("has nothing to do with its TRUE line")
     return why
 
 
@@ -1094,7 +1123,7 @@ Answer with JSON only, a verdict for every line and the new text for the wrong o
 {{"verdicts": ["1 fine", "2 adds Kubernetes"], "rewrite": [{{"line": 2, "text": "the new line"}}]}}"""
 
 
-def _rewrite_lines(client, prompt, texts, keep=lambda old, new: False):
+def _rewrite_lines(client, prompt, texts, keep=lambda old, new: False, temperature=0.2):
     """Asks the model which of these texts are wrong and puts its new ones in place.
     Returns how many changed. If the call fails, the texts stay as they are."""
     for attempt in range(2):
@@ -1102,7 +1131,7 @@ def _rewrite_lines(client, prompt, texts, keep=lambda old, new: False):
             response = client.models.generate_content(
                 model="gemini-2.5-flash-lite",
                 contents=prompt,
-                config=_genai_types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2),
+                config=_genai_types.GenerateContentConfig(response_mime_type="application/json", temperature=temperature),
             )
             changed = 0
             for fix in json.loads(response.text or "")["rewrite"]:
@@ -1121,7 +1150,8 @@ def _rewrite_lines(client, prompt, texts, keep=lambda old, new: False):
 
 
 # "…, ensuring data integrity." says nothing he could back up.
-_EMPTY_ENDING = re.compile(r",?\s+(?:thereby |thus |while )?(?:ensuring|guaranteeing|facilitating|enhancing|improving|boosting|streamlining|maximi[sz]ing|minimi[sz]ing)\b[^.;:]*(?=[.;]?\s*$)")
+_EMPTY_ENDING = re.compile(r"(?:,? and|,)?\s+(?:thereby |thus |while |helping )?(?:(?:ensuring|guaranteeing|facilitating|enhancing|improving|boosting|streamlining|maximi[sz]ing|minimi[sz]ing|enabling|supporting|promoting)\b"
+                           r"|to (?:ensure|guarantee|enhance|improve|boost|streamline|facilitate|maintain)\b|for (?:consistent|immediate|efficient|improved|enhanced|better|seamless|reliable|optimal|effective)\b)[^.;:]*(?=[.;]?\s*$)")
 
 
 def _tidy(text):
@@ -1147,7 +1177,12 @@ def _read_bullets(answers, bank, count):
     for a in answers[:count]:
         text, said = (a["text"], a.get("from")) if isinstance(a, dict) else (a, None)
         if text.strip():
-            lines.append({"text": _tidy(text), "true": _number(said, bank) or _closest(text, bank), "hcl": True, "project": ""})
+            jd = a.get("jd") if isinstance(a, dict) else None
+            true = _number(said, bank)
+            if not true or _nothing_alike(text, true):
+                true = _closest(text, bank)
+            lines.append({"text": _tidy(text), "true": true, "hcl": True, "project": "",
+                          "jd": jd if isinstance(jd, str) else ""})
     for spare in bank:                             # it wrote too few
         if len(lines) < count and not any(_says_the_same(spare, l["text"]) for l in lines):
             lines.append({"text": spare, "true": spare, "hcl": True, "project": ""})
@@ -1167,11 +1202,16 @@ def _read_projects(answers, bank, count):
             entry = left[0]
         if len(picked) == count:
             break
-        title, true = entry[0], list(entry[1])
+        title, true, left = entry[0], entry[1], list(entry[1])
         picked.append(title)
-        texts = [t for t in a.get("bullets", []) if isinstance(t, str) and t.strip()][:3]
-        for text in texts if len(texts) >= 2 else true:
-            lines.append({"text": _tidy(text), "true": _closest(text, true), "hcl": "(HCL" in title, "project": title})
+        texts = [t for t in a.get("bullets", []) if isinstance(t, str) and t.strip()][:len(true)]
+        for text in texts if len(texts) >= 2 else list(true):
+            source = _closest(text, left)
+            if _nothing_alike(text, source):       # two lines made out of one
+                source = _closest(text, true)
+            if source in left and len(left) > 1:
+                left.remove(source)
+            lines.append({"text": _tidy(text), "true": source, "hcl": "(HCL" in title, "project": title})
     return lines
 
 
@@ -1192,6 +1232,11 @@ def _only_backed(client, job_title, ad, lines, work):
         print(f"     backed up: {changed} line(s) reworded, {back} put back to the true line")
 
 
+def _first_verb(text):
+    first = re.match(r"(?:<b>)?([A-Z][a-z]+)", text)
+    return first.group(1) if first else ""
+
+
 def _true_lines_back(lines, work, ad):
     """Replaces what he can't back up by the true line it came from, or by another one if that is
     on the page already. Returns how many."""
@@ -1202,6 +1247,9 @@ def _true_lines_back(lines, work, ad):
             continue
         bank  = dict(_every_project()).get(line["project"], []) if line["project"] else work
         spare = [t for t in (line["true"], *bank) if not any(_says_the_same(t, o["text"]) for o in others)]
+        if line["true"] not in spare:              # better one that doesn't start like another line
+            verbs = {_first_verb(o["text"]) for o in others}
+            spare.sort(key=lambda t: _first_verb(t) in verbs)
         line["text"] = spare[0] if spare else line["true"]
         back += 1
     return back
@@ -1219,19 +1267,138 @@ def _as_projects(lines):
     return list(out.items())
 
 
-_NOT_A_SKILL = re.compile(r"(?i)\b(?:years?|degree|bachelor|master'?s|ph\.?d|salary|visa|permit|licen[cs]e|driving|english|fluent|benefits?|hybrid|remote|onsite|on-site|equal opportunit\w*)\b")
+_TAILOR = """These resume lines are true, but they read the same for every job. Reword each one for the job "{title}", so that it answers the point of the ad given with it.
+- The same work, the same tools, the same client. Add nothing that isn't in the line.
+- Use one to three expressions from the ad's point that are true for the line as well ("system integrations", "business-critical services", "root cause analysis").
+- If the ad's point has nothing to do with the line, leave its words out and write the line in a fresh way.
+- 18 to 32 words. A strong past-tense verb first, a different one for every line. One or two <b> tags. No figures, no "ensuring ...", no "to improve ...".
+
+{lines}
+
+Answer with JSON only: {{"rewrite": [{{"line": 1, "text": "the new line"}}, ...]}}"""
 
 
-def _complete_skills(skills, keywords, ad):
-    """The ad's keywords that the model listed but forgot in the skills get a line of their own."""
-    have, missing = re.sub(r"</?b>", "", " ".join(skills)).lower(), []
+def _word_for_the_ad(client, title, lines):
+    """The model likes to copy the work lines. Those copies get a second go, for this ad."""
+    plain  = lambda t: re.sub(r"</?b>", "", t).lower()
+    copies = [l for l in lines if l.get("jd") and difflib.SequenceMatcher(None, plain(l["text"]), plain(l["true"])).ratio() > 0.85]
+    if not copies:
+        return
+    texts = [l["text"] for l in copies]
+    _rewrite_lines(client, _TAILOR.format(title=title, lines="\n".join(f"{n}. {l['text']}\n   AD: {l['jd'][:200]}" for n, l in enumerate(copies, 1))), texts, temperature=0.7)
+    for line, text in zip(copies, texts):
+        line["text"] = text
+
+
+_OTHER_VERBS = {
+    "Developed": ("Built", "Created", "Delivered", "Programmed"), "Built": ("Created", "Developed", "Delivered"), "Created": ("Built", "Developed", "Produced"), "Implemented": ("Built", "Developed"),
+    "Wrote": ("Created", "Prepared", "Produced"), "Automated": ("Scripted",), "Supported": ("Looked after",), "Worked": ("Collaborated",), "Collaborated": ("Worked",), "Partnered": ("Worked", "Collaborated"),
+    "Investigated": ("Analysed", "Examined"), "Diagnosed": ("Investigated", "Analysed"), "Traced": ("Tracked down",), "Monitored": ("Watched", "Tracked"), "Managed": ("Handled", "Coordinated"), "Handled": ("Managed",),
+    "Documented": ("Wrote up", "Described"), "Packaged": ("Containerised", "Bundled"), "Resolved": ("Solved", "Fixed"), "Designed": ("Created", "Modelled"), "Deployed": ("Released", "Rolled out"),
+    "Maintained": ("Ran", "Looked after"), "Operated": ("Ran",), "Ran": ("Executed",), "Performed": ("Carried out",), "Tested": ("Checked",), "Provided": ("Delivered", "Gave"), "Responded": ("Reacted",), "Gathered": ("Collected",),
+    "Reviewed": ("Checked",), "Integrated": ("Connected",), "Connected": ("Linked",), "Tuned": ("Optimised",), "Analysed": ("Examined",), "Helped": ("Assisted",),
+}
+
+
+def _vary_verbs(lines):
+    """No two experience bullets start with the same verb."""
+    used = set()
+    for line in lines:
+        if line["project"]:
+            break
+        verb = _first_verb(line["text"])
+        if verb in used:
+            new = next((v for v in _OTHER_VERBS.get(verb, ()) if v not in used), None)
+            if new:
+                line["text"] = line["text"].replace(verb, new, 1)
+                verb = new
+        used.add(verb)
+
+
+# Papers and spoken languages: he has them or he hasn't. An ad that asks for one doesn't put it on his resume.
+_A_PAPER = re.compile(r"""(?x)
+    (?i:\b(?:certified|certifications?|certificate\ in|accredit\w*|chartered|clearance|vetting|licen[cs]es?(?!\ manag)|degrees?|diplomas?|bachelor'?s?|master'?s|ph\.?d|comptia
+        |scrum\ master|(?:green|black)\ belt|ielts|toefl)\b)
+    |\b(?:CCNA|CCNP|CCIE|CCST|CISSP|CISM|CISA|CEH|OSCP|CKA|CKAD|CKS|RHCSA|RHCE|MCSA|MCSE|PMP|CAPM|CFA|FRM|ACCA|CIMA|CPA|ISTQB|CSM|PSM|CSPO|PSPO|SnowPro|JNCIA|[A-Z]{2}-\d{3})\b
+    |(?:^|\s)(?:A|Network|Security|Server|Linux|Cloud|CySA|PenTest)\+(?=$|[\s/)])
+    |(?i:\b(?:french|german|spanish|italian|portuguese|dutch|(?<!ui\ )polish|swedish|danish|norwegian|finnish|icelandic|czech|slovak|slovenian|romanian|hungarian|bulgarian|croatian|serbian|greek|turkish
+        |arabic|hebrew|persian|farsi|dari|pashto|russian|ukrainian|lithuanian|latvian|estonian|mandarin|cantonese|chinese|japanese|korean|vietnamese|thai|malay|indonesian|tagalog|filipino|bengali
+        |urdu|punjabi|gujarati|marathi|telugu|malayalam|kannada|nepali|sinhala|sindhi|kazakh|uzbek|kurdish|azerbaijani|azeri|armenian|burmese|khmer|georgian|mongolian|lingala|oromo|tigrinya
+        |amharic|somali|swahili|hausa|yoruba|igbo|zulu|afrikaans|maghrebi?|albanian|catalan|gaeilge|bilingual|native\ speaker|native[- ]level)\b)""")
+# What the model takes for a skill although no recruiter would search for it.
+_NOT_A_SKILL = re.compile(r"""(?x)
+    (?i:\b(?:years?|salary|visas?|driving|english|benefits|on-?site|equal\ opportunit\w*|(?:mon|tues|wednes|thurs|fri|satur|sun|holi|every)days?|(?:day|night|rotating)\ shifts?|shift\ work|shifts|rotas?|rosters?
+        |\d+[- ]weeks?|weekends?|vocational|curriculum|stem|ireland|dublin|cork|galway|limerick|emea
+        |technicians?|scientists?|specialists?|leaders?|juniors?|mentor\w*|colleagues|staff|contractors?|companies|enterprises|startups|entities|countries|economy|revenue|opportunit\w*|challenges|needs
+        |ability|ambiguity|ownership|mindset|curiosity|initiative|judge?ment|work\ prioriti[sz]ation|organi[sz]ational|comprehension|independent(?:ly)?|independence|collaborat(?:e|ive|ively|ing)|proactiv\w*
+        |quickly|(?:soft|organi[sz]ational|communication|people|language|interpersonal|presentation)\ skills?|problem[- ]solv\w+|decision[- ]making|critical\ thinking|analytical\ thinking|leadership|passion\w*|willing\w*
+        |attention\ to\ detail|funding|funded|responsibilit\w*|(?<!on-call\ )rotations?|schedules|supervision|high-risk|fast-paced|self-(?:starter|motivated|driven|directed))\b)
+    |(?i:(?<!sql\ )(?<!systems\ )(?<!system\ )(?<!secrets\ )(?<!configuration\ )(?<!endpoint\ )(?<!tag\ )(?<!package\ )(?<!traffic\ )(?<!api\ )(?<!enterprise\ )(?<!device\ )(?<!resource\ )(?<!password\ )(?<!access\ )(?<!machine\ )(?<!cloud\ )(?<!certificate\ )(?<!flow\ )
+        \b(?:engineers?|architects?|managers?|developers?|designers?|analysts?|leads?)(?:\ [ivx]+|\ \d)?$)
+    |(?i:^(?:(?:effective|clear|strong|excellent|good|written|verbal|oral|written\ and\ verbal|verbal\ and\ written|stakeholder)\ )?communications?$)
+    |^teams?$|(?i:^(?:the\ )?(?:services?|systems?|platforms?|solutions?|applications?|deployments?|techniques?|(?:end[- ])?users?|(?:external\ |internal\ )?customers?|clients?|(?:\w+\ )?vendors?|stakeholders?|products?|issues|problems|incidents?|exceptions?|workflows?
+        |flows?|process(?:es)?|operations?|technolog(?:y|ies)|tools?|tooling|software|hardware|components?|devices?|production|commit|specifications?|research|business(?:es)?|markets?|organi[sz]ations?|projects?|data|code|features?|requirements?
+        |frameworks?|languages?|concepts?|patterns?|results?|quality|performance|support|testing\ activities|collaboration|results|initiatives?|environments?|innovation|efficiency|growth|impact|tasks?|tickets?|standards?|reports?|alarms?)$)
+    |^(?:install|create|maintain|manage|develop|write|perform|provide|ensure|drive|deliver|own|fix|solve|meet|react|help|assist|identify|resolve|analy[sz]e|innovate|participate|contribute
+        |define|implement|configure|restore|escalate|coordinate|investigate|troubleshoot|maintaining|restoring|creating|working|work)\ \w
+    |^(?:Install|Create|Maintain|Manage|Develop|Write|Perform|Provide|Ensure|Drive|Deliver|Fix|Solve|Identify|Resolve|Analy[sz]e|Participate|Contribute|Define|Implement|Coordinate|Investigate|Troubleshoot)\ [a-z]""")
+_SHORT_NAME = re.compile(r"^[A-Z0-9][\w.+#/-]*(?: [A-Z0-9][\w.+#/-]*){0,3}$")
+
+
+def _items(line):
+    """("<b>Category</b>  –  ", [item, …]): commas inside brackets don't split."""
+    head, dash, rest = line.partition("–")
+    if not dash:
+        head, rest = "", line
+    return (head + "–  " if dash else ""), [i.strip(" .") for i in re.split(r",\s*(?![^()]*\))", rest) if i.strip(" .")]
+
+
+def _is_a_skill(item):
+    return not _A_PAPER.search(item) and not _NOT_A_SKILL.search(item)
+
+
+def _no_papers(skills):
+    """Trust & Safety ads ask for judgement and care, so those stay in. Papers and languages don't."""
+    out = []
+    for head, items in (_items(line) for line in skills if isinstance(line, str)):
+        items = [i for i in items if not _A_PAPER.search(i)]
+        if items:
+            out.append(("<b>Core Strengths</b>  –  " if _A_PAPER.search(head) else head) + ", ".join(items) + ".")
+    return out
+
+
+def _fit_skills(skills, keywords, ad, most=900):
+    """The skills section: every keyword of the ad, nothing that isn't a skill, and no longer than it
+    has to be. What isn't in the ad goes first when it gets too long."""
+    in_ad = lambda k: re.search(rf"(?<![\w+#]){re.escape(k.lower())}(?![\w+#])", ad.lower())
+    asked = lambda item: any(in_ad(k) for k in [item, *re.split(r"\s*[(),/]\s*", item)] if len(k) > 1 or k in "CR")
+    lines = [_items(line) for line in skills if isinstance(line, str)]
+    seen, out = set(), []
+    for head, items in lines:
+        kept = []
+        for i in items:
+            if _is_a_skill(i) and i.lower() not in seen:
+                seen.add(i.lower())
+                kept.append(i)
+        if kept:
+            out.append((head, kept))
+    size = lambda: sum(len(re.sub(r"</?b>", "", h)) + len(", ".join(i)) for h, i in out)
+    while size() > most:                           # his own skills that the ad doesn't ask for, longest line first
+        extra = [(len(items), n) for n, (h, items) in enumerate(out) if any(not asked(i) for i in items) and len(items) > 3]
+        if not extra:
+            break
+        items = out[max(extra)[1]][1]
+        items.remove([i for i in items if not asked(i)][-1])
+    have, missing = " ".join(i for h, items in out for i in items).lower(), []
     for k in keywords if isinstance(keywords, list) else []:
         k = k.strip(" .") if isinstance(k, str) else ""
-        inside = lambda text: re.search(rf"(?<![\w+#]){re.escape(k.lower())}(?![\w+#])", text)
-        if (1 < len(k) <= 40 and len(k.split()) <= 4 and not _NOT_A_SKILL.search(k) and inside(ad.lower())
-                and not inside(have) and k.lower() not in [m.lower() for m in missing]):
+        if (1 < len(k) <= 40 and len(k.split()) <= 4 and in_ad(k) and _is_a_skill(k)
+                and (_SHORT_NAME.match(k) or _NOT_HIS.search(k) or _NOT_AT_HCL.search(k))
+                and not re.search(rf"(?<![\w+#]){re.escape(k.lower())}(?![\w+#])", have) and k.lower() not in [m.lower() for m in missing]):
             missing.append(k)
-    return [*skills, f"<b>Additional Skills</b>  –  {', '.join(missing[:24])}."] if missing else skills
+    if missing:
+        out.append(("<b>Additional Skills</b>  –  ", missing[:12]))
+    return [head + ", ".join(items) + "." for head, items in out]
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1351,27 +1518,33 @@ R4. The JD's duties are not his work. If none of his work lines covers a duty,
 R5. No figures (style rule 4).
 
 WRITE IT IN THIS ORDER
-1. "jd_keywords": every tool, language, platform, framework, standard, method and
-   technical concept the JD names, in the JD's exact spelling. No soft skills,
-   degrees, years of experience or company names.
+1. "jd_keywords": what a recruiter would search for: every tool, language, platform,
+   framework, protocol, standard and technical method the JD names, in the JD's exact
+   spelling. NOT duties, job titles, teams, shifts, soft skills, degrees, years of
+   experience, company names or general words ("services", "users", "products").
 2. "bullets": EXACTLY 7, the one that matters most for this JD first. For each:
      "jd"  : one thing this JD asks for, in its own words (7 different things)
      "from": the work line that comes closest (7 different work lines)
-     "text": that work line, worded for that point of the JD. Never a plain copy.
+     "terms": 1-3 expressions from that part of the JD that are true for this work
+             line as well ("system integrations", "business-critical services")
+     "text": the work line rewritten around those terms: the same work and tools in
+             a new sentence for this reader. A copy of the work line is a failed answer.
    The mix for this kind of job: {mix}
    If the JD is clearly about something else, follow the JD.
    If the job is customer-facing engineering (forward deployed, solutions, customer
    or implementation engineer), at least 2 bullets come from the work lines about
    users, requirements, UAT and stakeholders.
 3. "projects": the 2 that suit this JD best and nothing unrelated. {project_hint}
-   For each: "from" (its number) and "bullets" (3 lines: what he built, how it
-   works, how it was tested, run or used). Keep what was built and its tools; word
-   it for this JD.
+   For each: "from" (its number) and "bullets" (its 3 lines, in the same order, worded
+   for this JD). Same work, same tools, nothing added.
 4. "skills": 5-7 lines in this exact format:
    "<b>Category Name</b>  –  item1, item2, item3."
-   EVERY one of your jd_keywords is in there, in the JD's exact spelling, next to
-   his own skills that suit this JD. The most important for this JD come first.
-   ATS systems match exact strings, so leave nothing out.
+   EVERY one of your jd_keywords is in there, in the JD's exact spelling (ATS systems
+   match exact strings), the most important first. Then his own skills that suit this
+   JD, and only those: no Power BI for a back-end job, no React for a support job.
+   At most 9 items per line. Only real skills: no duties, job titles or soft skills.
+   Never a certificate, degree, clearance or spoken language: he has those or he
+   hasn't, and the resume lists the ones he has elsewhere.
 
 NAMES AND FACTS
 HC-3. NEITHER THE HIRING COMPANY'S NAME NOR THE LITERAL JD JOB TITLE may
@@ -1395,8 +1568,8 @@ Return ONLY this JSON:
 {{
   "jd_keywords": ["...", "..."],
   "bullets": [
-    {{"jd": "what the JD asks for", "from": "W4", "text": "Bullet 1 with <b>bold</b>..."}},
-    {{"jd": "...", "from": "W11", "text": "Bullet 2..."}},
+    {{"jd": "what the JD asks for", "from": "W4", "terms": ["..."], "text": "Bullet 1 with <b>bold</b>..."}},
+    {{"jd": "...", "from": "W11", "terms": ["..."], "text": "Bullet 2..."}},
     ... 7 in total
   ],
   "projects": [
@@ -1415,17 +1588,18 @@ Return ONLY this JSON:
                 config=_genai_types.GenerateContentConfig(
                     system_instruction=ELITE_SYSTEM_PROMPT,
                     response_mime_type="application/json",
-                    temperature=0.6,
+                    temperature=0.7,
                 ),
             )
             raw = (response.text or "").strip()
 
             data  = json.loads(raw)
             lines = _read_bullets(data["bullets"], work, 7) + _read_projects(data["projects"], projects, 2)
+            _word_for_the_ad(client, title, lines)
             _only_backed(client, title, description, lines, work)
             if names.limited:
                 _second_look(client, company, lines)
-            skills = _complete_skills(data["skills"], data.get("jd_keywords"), description)
+            skills = _fit_skills(data["skills"], data.get("jd_keywords"), description)
             found  = names.to_rewrite(*(l["text"] for l in lines), *skills)
             if found and attempt < retry:
                 note = _rewrite_note(found)
@@ -1433,6 +1607,7 @@ Return ONLY this JSON:
             for line in lines:
                 line["text"] = names.take_out(line["text"])
             _true_lines_back(lines, work, description)     # the last steps may have added something
+            _vary_verbs(lines)
             return [l["text"] for l in lines if not l["project"]], names.clean_skills(skills), _as_projects(lines)
 
         except (json.JSONDecodeError, KeyError, TypeError) as e:
@@ -1487,6 +1662,7 @@ TS_STATIC = {
         ("Online Fraud &amp; Abuse Pattern Analysis (MSc Data Analytics)", [
             "Analysed a labelled dataset of user transactions and reviews in <b>Python</b> (pandas) and <b>SQL</b> to surface behavioural signals of fraud and abusive activity.",
             "Built a <b>Power BI</b> dashboard tracking flagged-case volumes, abuse categories, and trend shifts over time for reviewer prioritisation.",
+            "Checked a sample of flagged cases by hand to see where the signals were wrong.",
         ]),
     ],
 }
@@ -1561,8 +1737,10 @@ TS-3. "hcl_java": EXACTLY 3 bullets from his work lines about development and
 TS-4. "hcl_prod": EXACTLY 4 bullets from his work lines about support: incidents,
       SLAs, ServiceNow tickets and escalation, monitoring, runbooks, updates to
       stakeholders. Stress triage, escalation, spotting patterns, documentation.
-TS-5. "skills": 5-6 lines. Must contain EVERY skill, tool, policy area and
-      competency the JD names, in the JD's exact wording.
+TS-5. "skills": 5-6 lines, each in the format "<b>Category</b>  –  item, item, item."
+      Must contain EVERY skill, tool, policy area and competency the JD names, in the
+      JD's exact wording. Never a spoken language, certificate, degree or clearance:
+      English is the only language his papers show.
 TS-6. "projects": EXACTLY 1 of his projects, the closest to online safety, fraud,
       abuse or risk. Keep what was built and its tools; word it for this JD.
 TS-7. Keep every bullet under ~30 words so the resume fits on two pages.
@@ -1589,7 +1767,7 @@ Return ONLY this JSON (no markdown fences):
                 ),
             )
             data = json.loads((response.text or "").strip())
-            out   = {"current": data["current"][:4], "skills": data["skills"]}
+            out   = {"current": data["current"][:4], "skills": _no_papers(data["skills"])}
             if len(out["current"]) != 4 or len(data["hcl_java"]) < 3 or len(data["hcl_prod"]) < 4:
                 raise KeyError("wrong bullet counts")
             lines = _read_bullets(data["hcl_java"][:3] + data["hcl_prod"][:4], work, 7) + _read_projects(data["projects"], projects, 1)
@@ -1603,6 +1781,7 @@ Return ONLY this JSON (no markdown fences):
             for line in lines:
                 line["text"] = names.take_out(line["text"])
             _true_lines_back(lines, work, description)
+            _vary_verbs(lines)
             hcl = [l["text"] for l in lines if not l["project"]]
             out.update(current=[names.take_out(b) for b in out["current"]], skills=names.clean_skills(out["skills"]),
                        hcl_java=hcl[:3], hcl_prod=hcl[3:], projects=_as_projects(lines))
