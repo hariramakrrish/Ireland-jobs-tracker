@@ -1,0 +1,27 @@
+# Only on the branch resume-prompt-upgrade. Writes one resume and shows it in the log.
+# It can't change the repo: its token is read-only.
+name: Test one resume (branch only)
+on:
+  push:
+    branches: [resume-prompt-upgrade]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q -r requirements.txt pypdf
+      - run: python scripts/test_one_resume.py 7f26343758
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resume
+          path: test_out/
+          retention-days: 1

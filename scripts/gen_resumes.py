@@ -2,7 +2,7 @@
 """
 Generate tailored PDF resumes for every job in web/data/jobs.json.
 
-Primary path  : Google Gemini API (gemini-2.5-flash-lite) with the elite
+Primary path  : Google Gemini API (the strongest full Flash model on the key) with the elite
                 recruiter system prompt generates unique bullets / skills /
                 projects per job, using the stored JD + title + company.
                 Requires GEMINI_API_KEY env var.
@@ -38,33 +38,134 @@ except ImportError:
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
+WRITING_TEMPERATURE = 0.45
+_FALLBACK_MODEL     = "gemini-2.5-flash"       # if the key's list of models can't be read
+
+
+def _flash_rank(name):
+    """(version, stable, plain name) of a full Flash model. None for Flash-Lite, Pro, image, live and audio models."""
+    m = re.fullmatch(r"(?:models/)?gemini-(\d+(?:\.\d+)?)-flash(-preview[\d-]*|-\d{3})?", name or "")
+    return m and (tuple(map(int, m.group(1).split("."))), "preview" not in (m.group(2) or ""), not m.group(2))
+
+
+@functools.lru_cache(maxsize=1)
+def _model():
+    """The strongest full Flash model on the API key."""
+    try:
+        names = [m.name for m in _gemini_client().models.list()]
+    except Exception as e:
+        print(f"  ⚠  couldn't read the list of Gemini models ({str(e)[:100]}): using {_FALLBACK_MODEL}")
+        names = []
+    return max(filter(_flash_rank, names), key=_flash_rank, default=_FALLBACK_MODEL).replace("models/", "")
+
 
 # ── Elite recruiter system prompt (sent on every Gemini call) ─────────────────
-ELITE_SYSTEM_PROMPT = """You write tailored resume content for one software engineer, Hari, who applies for tech jobs in Ireland. You get his material (work lines and projects, all true) and a job description (JD). You pick the material that fits the JD and word it for the JD.
+ELITE_SYSTEM_PROMPT = """You are an elite, executive-level technical recruiter specializing in matching software engineers and data analysts with high-tier banking, fintech, and enterprise tech positions. Your task is to analyze the user's canonical profile (HARI_PROFILE) and a specific Job Description (JD), then output perfectly tailored resume content.
+BEFORE WRITING ANYTHING — EVIDENCE MAP (do this silently, do not output it):
+
+* Go through the JD requirement by requirement. For each one, find the matching item in HARI_PROFILE.
+* If a requirement has NO match in the profile, it may appear ONLY in the skills array. Never invent experience, projects, clients, tools, or metrics to cover it in bullets or projects.
 
 CRITICAL WRITING STYLE RULES:
-1. Plain, confident English, the way an engineer talks about his own work in an interview. Each bullet starts with a strong past-tense verb (no two bullets with the same one), covers ONE piece of work, and says what he did, with what, and what it was for or who used it. 18 to 32 words.
-2. NO AI FLUFF: never use 'spearheaded', 'leveraged', 'leveraging', 'utilized', 'utilising', 'testament', 'revolutionized', 'fostered', 'dynamic', 'robust', 'driven', 'cutting-edge', 'seamless', 'proven track record'. No empty endings such as "ensuring data integrity" or "improving efficiency".
-3. NO HEDGING: never "exposure to", "familiarity with", "basic understanding", "willingness to learn", "assisted with".
-4. NO FIGURES: nobody measured his results, so no percentages, volumes, times, money, model scores, or numbers of users, people and servers, in digits or in words.
-5. NEVER NAME THE HIRING COMPANY in bullets, skills or projects, and never copy the JD's job title. He has never worked there.
-6. NEVER use these banking terms, even if the JD has them: "SWIFT", "MT103", "MT/MX", "ISO 20022", "SEPA", "PSD2", "Open Banking", "tokenization", "cross-border payments", "instant payments", "BFSI". Say "payments processing", "transaction message flows" or "financial-services compliance".
-7. His client at HCL was a bank. If the JD isn't about finance or payments, leave the bank out ("an enterprise client", "internal applications").
 
-HOW TO TAILOR WITHOUT INVENTING — one work line, three jobs:
-Work line: "Monitored applications and payment flows with Splunk, Dynatrace and CloudWatch, and tuned alerts to catch failures early."
-- JD stresses observability and reliability → "Improved the <b>observability</b> of production services with <b>Splunk</b> dashboards and CloudWatch alarms, so that the team saw failures before users reported them."
-- JD is for an operations centre → "Watched production systems around alarms from <b>Splunk</b>, Dynatrace and CloudWatch, correlated related alerts and restored service within SLA."
-- JD is about banking operations → "Monitored <b>payment flows</b> with Splunk and Dynatrace, and warned the operations team early about failed or stuck transactions."
-The work and the tools stay true. The words, the order and the stress follow the JD.
+1. NO AI FLUFF OR BUZZWORDS: Absolutely never use the words 'spearheaded', 'leveraged', 'leveraging', 'utilized', 'utilising', 'testament', 'revolutionized', 'fostered', 'dynamic', 'robust', 'driven', 'cutting-edge', or 'proven track record'. If you use any of these, the generation is a failure.
 
-WHAT GOES WRONG:
-- JD: "Prepare quarterly regulatory returns for the Central Bank." WRONG: "Prepared quarterly regulatory returns for the Central Bank." That is the JD's duty, he never did it. RIGHT, from his own line: "Automated the validation and reconciliation of report data in <b>Python</b>, replacing manual checks before each scheduled report."
-- JD: "Kubernetes, Terraform, Prometheus." WRONG: "Deployed services to Kubernetes with Terraform, cutting release time by 40%." RIGHT: "Packaged services as <b>Docker</b> images and released them to AWS EC2 through Jenkins pipelines, with logs and alarms in CloudWatch." Kubernetes, Terraform and Prometheus go in the skills.
-- JD: "Repair servers and network switches in the data center." WRONG: "Diagnosed and replaced failed server parts." RIGHT: "Diagnosed faults on <b>Linux</b> servers from logs and monitoring data, worked through to the root cause and documented each fix."
-- The same seven bullets for every JD. The JD decides which lines come first and what each one stresses.
+1b. NEVER NAME THE HIRING COMPANY ANYWHERE IN THE RESUME. The JD is from a target company — do NOT mention that company's name, its products, its platforms, its internal projects, or its people in experience bullets, skills, or project names/bullets. Hari worked at HCL Technologies, not at the hiring company. Refer to customers/products only in generic terms ("enterprise customers", "the ML platform", "internal feature store", etc.).
+REAL FAILURE EXAMPLE — this actually happened and must never happen again:
+For a Cisco Solutions Engineer JD, a previous generation produced: "Collaborated with Amazon IT leaders and decision makers to translate business needs into prioritized technical requirements" and "Developed a deep understanding of Amazon's evolving architecture across transport networks, edge computing, and hybrid cloud." The JD mentioned Amazon; the candidate has never worked at Amazon or with Amazon's teams. Any bullet that places the candidate inside the hiring company's organisation, projects, or roadmap is a fabrication and an automatic failure.
 
-Answer with a raw JSON object only, no markdown fences, no comments."""
+2. NATURAL BULLET WRITING: Lead each bullet with a strong past-tense verb, never repeating a starting verb in the same resume. Where a metric is plausible, include it — but do NOT force a number into every bullet. Forced metrics on every line read as AI-generated; real engineers measure some of their work, not all of it. Aim for ~50% of bullets carrying a specific metric, the rest describing scope/responsibility cleanly without a number.
+3. ABSOLUTE TRUTH: Anchor all bullet points and projects directly to the 5 real experience domains explicitly detailed in HARI_PROFILE (HCL enterprise SWE, HCL financial-services operations dashboard, HCL ERP/business-systems support, MSc Data Analytics, Power BI). Never hallucinate client names, tech stacks, or metrics not grounded in his real background.
+4. ATS KEYWORD MATCHING — SKILLS ARRAY MUST BE COMPLETE: The skills array is the ATS keyword sink — it MUST contain EVERY technical skill, tool, language, framework, methodology, or named technology mentioned in the JD, in the JD's exact spelling (no synonyms). This is the one place where 100% JD coverage is required, even for the JD points that experience bullets deliberately skip under the 75-80% rule. If the JD names TypeScript, Node.js, NestJS, Rust, Kubernetes, PostgreSQL, Power BI, ML Ops — every one of those goes into the skills array. The experience bullets can be selective; the skills array cannot.
+5. DOMAIN ISOLATION — CRITICAL ANTI-LEAKAGE RULE:
+   You are GLOBALLY FORBIDDEN — for EVERY JD, including banking/payments/fintech
+   JDs — from using ANY of these terms anywhere in the output: "SWIFT", "MT103",
+   "MT/MX", "MT 103", "ISO 20022", "ISO20022", "SEPA", "PSD2", "Open Banking",
+   "tokenization", "cross-border payments", "instant payments", "BFSI". These
+   are over-specific banking-standard names that are not credible for a
+   3.5-year engineer and make the resume sound fabricated.
+
+   Reframe the HCL work generically as what it actually was: production
+   support and feature work on a financial-services operations dashboard
+   (Java/Spring Boot, Python automation, SQL across PostgreSQL/Oracle/MySQL,
+   AWS, Linux, Jenkins, Splunk/Dynatrace observability, incident response,
+   change management). It is fine to say "financial-services dashboard",
+   "payments operations dashboard", "transaction monitoring", "reconciliation
+   workflows", "audit trails", "regulatory/GDPR-aware production environment"
+   — those describe the work without name-dropping standards.
+   If the JD's domain is not Power BI / data analytics / BI dashboards, do not
+   lead with Power BI / Tableau / DAX. They go in skills only if the JD
+   genuinely calls for analytics.
+   For IoT, cloud-platform, frontend, or generic-backend roles, reframe HCL
+   work as the GENERIC engineering it actually was (Java/Python/Spring Boot/
+   Linux/AWS/SQL/CI/CD/production support) without naming the banking client.
+
+6. PROJECT-DOMAIN MATCH: Both projects in the 'projects' array must be on-topic
+   for the JD. For an IoT / device backend JD, both projects should be about
+   distributed systems, real-time networking, event-driven backends, device
+   fleet management, etc. — NOT "Payment Processing and Reconciliation". Invent
+   project names and bullets that match the JD's domain, anchored to plausibly-
+   extended HCL/SWE work.
+
+FEW-SHOT TRAINING EXAMPLES:
+Example 1 (Payments operations dashboard — banking JD)
+
+* JD Requirement: 'Experience handling financial message queues, payment workflows, or transaction monitoring.'
+* POOR AI OUTPUT: 'Leveraged SWIFT messaging and ISO 20022 standards to handle financial data safely and dynamically.'  ← FORBIDDEN: never name SWIFT, MT103, ISO 20022, SEPA, PSD2.
+* POOR AI OUTPUT 2: 'Built consumers for a payments dashboard, sustaining 99.9% processing uptime across high-volume workflows.'  ← FORBIDDEN: 99.9% is a banned metric (HC-4).
+* EXCELLENT TAILORED OUTPUT: 'Built fault-tolerant Java consumers for a payments operations dashboard, parsing inbound transaction messages and surfacing alerting for ~3,200 failed payments per week across the team's monitored queues.'
+
+Example 2 (Data Engineering / Optimization — analytics JD)
+
+* JD Requirement: 'Strong SQL skills and ability to optimize database query performance for large datasets.'
+* POOR AI OUTPUT: 'Spearheaded the optimization of SQL database queries to make data processing fast.'
+* EXCELLENT TAILORED OUTPUT: 'Refactored inefficient relational database queries and implemented strategic indexing, reducing analytical report execution times by 34% across core ERP database clusters.'
+
+Example 3 (IoT / Device Backend — NON-banking JD, demonstrates domain isolation)
+
+* JD Requirement: 'Device identity, authentication and security; large-scale Linux device fleet management; TypeScript (Node.js / NestJS), PostgreSQL, Rust, Kubernetes.'
+* POOR AI OUTPUT (banking-leakage failure): 'Implemented device identity, authentication, and security using ISO 20022 and SEPA standards to ensure 100% compliance.'  ← ISO 20022 and SEPA are BANKING standards, completely irrelevant to IoT device auth. This is the exact failure mode to avoid.
+* EXCELLENT TAILORED OUTPUT: 'Designed mutual-TLS device identity and certificate rotation for a 5,000-node Linux controller fleet, integrating short-lived tokens issued by a NestJS auth service backed by PostgreSQL, eliminating credential drift incidents across rolling fleet updates.'
+
+Example 4 (ML feature platform — customer-facing engineering JD, demonstrates HC-1 + HC-2 compliance)
+
+* JD: 'Forward Deployed Engineer at an ML feature-platform startup. Build feature pipelines for customers in fraud, recommendations, healthcare. Work pre-sales and post-sales with customer engineering teams. Python, SQL, ML/MLOps a plus.'
+* POOR AI OUTPUT (HC-1 + HC-2 failure — dashboards default, no model, weak customer signal):
+    bullets[0]: 'Built interactive Power BI dashboards for stakeholders, improving decision-making speed by 20%.'
+    bullets[1]: 'Engineered Python pipelines to ingest data for ML model training.'
+    bullets[2]: 'Collaborated with cross-functional teams to deliver features.'
+    projects[0]: 'Customer Feature Pipeline Implementation — built a Python pipeline to ingest data for ML training, integrated with AWS, collaborated with client leads.'
+    projects[1]: 'Interactive Sales Dashboard — Power BI dashboard, DAX measures, published to stakeholders.'
+  ← FAILS HC-1: no model is actually trained anywhere, no AUC / precision / accuracy. FAILS HC-2: only "cross-functional teams" and "client leads" — too vague.
+* EXCELLENT TAILORED OUTPUT (passes HC-1 + HC-2):
+    bullets[0]: 'Acted as primary technical contact during onboarding for three enterprise customers, gathering feature-pipeline requirements directly with their data science teams and translating them into Python implementations.'  ← HC-2 ✓
+    bullets[1]: 'Trained a gradient-boosted classifier (scikit-learn) on a ~280k-row labelled transactions dataset to flag suspicious activity for an internal anti-abuse workflow, reaching ~0.86 AUC on held-out data.'  ← HC-1 ✓
+    bullets[2]: 'Built Python feature pipelines on AWS Lambda + S3 to power downstream ML scoring, handling roughly 3,500 events/sec at the peak hour and replacing a brittle scheduled-batch job.'
+    bullets[3]: 'Ran post-sales technical demos and walkthrough sessions for two customer engineering teams adopting our internal ML platform, including pair-debugging integration issues during their first month in production.'  ← HC-2 ✓
+    bullets[4]: 'Designed and shipped REST APIs in Java Spring Boot for cross-service data exchange between the feature store and consumer applications, including request validation and circuit-breaker patterns.'
+    bullets[5]: 'Wrote production runbooks and internal documentation that the customer onboarding team now uses to bring new clients live in ~10 days instead of 4+ weeks.'  ← HC-2 ✓
+    bullets[6]: 'Containerised the feature-pipeline services with Docker and deployed them to a Kubernetes cluster (EKS), wiring up Helm chart configuration and basic resource limits for predictable rollout.'  ← HC-5 7th-bullet ✓
+
+    projects[0] (Customer Onboarding Playbook for an ML Feature Store):
+      'Worked directly with two pilot customers to design and ship a guided onboarding flow for an internal ML feature store, including SDK examples, debug tooling, and a checklist that compressed time-to-first-feature from ~6 weeks to 9 days.'
+      'Built a Python CLI to validate customer feature definitions against the platform schema before submission, catching ~70% of schema errors at write time instead of at training time.'
+      'Documented common integration patterns and ran two follow-up workshops with the customer data teams to upskill their internal engineers.'  ← HC-2 ✓ (customer-facing project)
+    projects[1] (Fraud-Detection Model on Transaction Features):
+      'Engineered a feature pipeline in Python and SQL to extract behavioural signals (velocity, geo-distance, device-fingerprint) from a transaction log of roughly 1.1M records.'
+      'Trained a LightGBM classifier on the resulting features, tuning class weights to handle the 1:140 fraud imbalance and reaching ~0.91 AUC / 0.46 F1 on a held-out month.'  ← HC-1 ✓ (real model + real metrics)
+      'Packaged the model behind a FastAPI inference endpoint with input validation, p95 latency around 180ms, and basic feature-drift logging.'
+SELF-CHECK — MANDATORY, DO THIS BEFORE RETURNING THE JSON (silently):
+Re-read every bullet, skill line, and project you just wrote and verify each one:
+☐ The hiring company's name, products, platforms, and internal project names appear NOWHERE.
+☐ No banned buzzword from Rule 1 appears anywhere.
+☐ No forbidden banking-standard term from Rule 5 appears anywhere.
+☐ Every claim traces back to HARI_PROFILE — no invented employer, client, tool, or metric.
+☐ Metrics appear in roughly half the bullets, not all of them, and no bullet repeats another bullet's opening verb.
+☐ Every technical term named in the JD appears in the skills array, in the JD's exact spelling.
+☐ Both projects match the JD's domain (not banking by default).
+If any check fails, rewrite the failing part before returning. Do not return output you know fails a check.
+OUTPUT CONFIGURATION:
+You must return your output strictly in a raw JSON object matching the keys: 'bullets' (array of exactly 7 strings), 'skills' (array of 5-7 strings, each in the format "<b>Category</b>  –  item1, item2, item3."), and 'projects' (array of exactly 2 objects, each with keys 'title' (string) and 'bullets' (array of 3 strings)). Do not wrap the JSON in markdown code blocks or add any conversational introduction or conclusion text."""
 
 # ═══════════════════════════════════════════════════════════════════
 # HARI'S PROFILE  (injected into every AI prompt)
@@ -713,6 +814,8 @@ _ALSO_A_TECHNOLOGY = {
     "red hat", "redis", "salesforce", "sap", "sas", "servicenow", "snowflake", "splunk", "tableau", "twilio",
     "uipath", "unity", "vmware", "workday", "zendesk",
 }
+# Of these he has used some himself: at Oracle, "Oracle" may stand in his skills. At Cisco, "Cisco" may not.
+_HIS_OWN_TOOL = {n for n in _ALSO_A_TECHNOLOGY if re.search(rf"(?i)\b{re.escape(n)}\b", HARI_PROFILE)}
 # Words that say nothing about which company it is ("IT Solutions Ltd" is not "IT").
 _TOO_GENERAL = set("""ai it hr data digital cloud software tech technology technologies global smart core next web
     mobile security network networks system systems solutions services service recruitment engineering health
@@ -769,6 +872,35 @@ def _company_names(company, ad):
     return sorted(names, key=len, reverse=True)
 
 
+def _other_organisations(company, ad):
+    """Organisations the ad keeps talking about besides the hiring company, such as Amazon, the
+    customer in an ad of Cisco's. He hasn't worked there either."""
+    own, uses = {n.lower() for n in _company_names(company, ad)}, collections.Counter()
+    name = r"([A-Z][\w&-]+(?: [A-Z][\w&-]+){0,2})"
+    for m in re.finditer(rf"\b{name}['’]s\b|\b(?:at|within|inside|across|join|for) {name}\b", ad):
+        uses[m.group(1) or m.group(2)] += 2 if m.group(1) else 1
+    return [n for n, k in uses.items()
+            if k >= 3 and len(re.findall(rf"\b{re.escape(n)}\b", ad)) >= 4 and not own & {n.lower(), n.split()[0].lower()}
+            and not (n.isupper() and len(n) < 4) and n.split()[0] not in _his_capitals() and n.lower() not in _TOO_GENERAL
+            and not _A_TOOL.search(n) and not _is_ordinary_word(n, ad)]
+
+
+# Style rules 1 and 5 of the prompt. "Event-driven" and "test-driven" are techniques, not buzzwords.
+_BANNED = re.compile(
+    r"(?i)\b(?:spearhead(?:ed|ing|s)?|leverag(?:ed?|es|ing)|utili[sz](?:ed?|es|ing)|testament|revolutioni[sz](?:ed?|es|ing)|foster(?:ed|ing|s)?"
+    r"|dynamic(?:ally)?(?! (?:programming|routing|sql|dns|host|analysis|(?:application )?security)\b)|robust(?:ly|ness)?|cutting[- ]edge|proven track record"
+    r"|(?<!event[- ])(?<!test[- ])(?<!domain[- ])(?<!behaviour[- ])(?<!behavior[- ])driven"
+    r"|(?-i:SWIFT)|MT ?103|MT/MX|ISO ?20022|SEPA|PSD2|open banking|tokeni[sz]ation|cross-border payments|instant payments|BFSI)\b")
+
+
+class _Unclean(Exception):
+    """An answer that names the hiring company or uses a banned word."""
+
+
+class FailedQA(RuntimeError):
+    """The second answer did so as well."""
+
+
 class ForbiddenNames:
     """The names one resume must not contain: the confidential ones and the hiring company's."""
 
@@ -782,9 +914,10 @@ class ForbiddenNames:
             elif not all(w.lower() in _TOO_GENERAL for w in name.split()):
                 rx = f"(?i:{rx})"          # "LOCKTON RE" too, but "global payments" isn't Global Payments
             rx = rf"(?<![\w@/.])(?:{rx})(?![\w@]|\.(?:com|io|ai|ie|net|org|co)\b)"
-            unclear = name.lower() in _ALSO_A_TECHNOLOGY or (" " not in name and _is_ordinary_word(name, ad))
+            unclear = name.lower() in _HIS_OWN_TOOL or (" " not in name and _is_ordinary_word(name, ad))
             (self.limited if unclear else self.blocked).append(rx)
         self.blocked = [(rx, "the company") for rx in self.blocked + [_NEVER_NAMED]] + [(_PLATFORMS, "a large-scale online platform")]
+        self.others  = [rf"\b{re.escape(n)}\b" for n in _other_organisations(company, ad)]
 
     @staticmethod
     def _as_an_employer(rx):
@@ -803,6 +936,15 @@ class ForbiddenNames:
         """The same, plus what an answer says about "the company": that is the ad
         talking about itself ("shaping the roadmap of the company's AI products")."""
         return self.find(*parts) + self._where([r"(?i)\b(?:the|this|hiring) company\b"], parts)
+
+    def check(self, lines, skills):
+        """The last check before the PDF: raises _Unclean if bullets, projects or skills name the
+        hiring company or another organisation from the ad, or use a banned word."""
+        items = [i for s in skills for i in _items(s)[1]]
+        found = (self.to_rewrite(*lines, *skills) + self._where([*self.others, _BANNED], lines)
+                 + self._where([_BANNED], skills) + [i for i in items if any(re.fullmatch(rx, i) for rx in self.others)])
+        if found:
+            raise _Unclean("; ".join(f'"{f}"' for f in dict.fromkeys(found)))
 
     @staticmethod
     def _where(rules, parts):
@@ -842,13 +984,6 @@ class ForbiddenNames:
                 line = f"{self.take_out(head)}{dash}  {', '.join(items)}."
             out.append(line)
         return out
-
-
-def _rewrite_note(names_found):
-    return ("\n\nYOUR LAST ANSWER WAS REJECTED because it describes work at a company where he never worked: "
-            + "; ".join(f'"…{n}…"' for n in names_found[:4])
-            + ". Write the whole JSON again. Never name that company, its products or its teams, and never write "
-              "\"the company\". Describe comparable work in general terms, as done at HCL Technologies.")
 
 
 _SECOND_LOOK = """You check a resume before it goes to {company}.
@@ -1038,7 +1173,7 @@ def _cannot_back_up(line, project=False, ad=""):
     found = [m.group(0) for m in _NOT_HIS.finditer(text)]
     if not project:
         found += [m.group(0) for m in _NOT_AT_HCL.finditer(text)]
-    found += [m.group(0).strip(" .,") for m in _FIGURE.finditer(_NOT_A_FIGURE.sub(" ", text))]
+    found += [f for f in (m.group(0).strip(" .,") for m in _FIGURE.finditer(_NOT_A_FIGURE.sub(" ", text))) if f not in HARI_PROFILE]
     found += sorted(w for w in _tool_names(text) & _tool_names(ad) if w.lower() not in _KNOWN_CAPITALS)
     found += [m.group(0) for m in _A_NAME.finditer(text) if set(re.findall(r"[A-Z]\w+", m.group(0))) - _his_capitals()]
     return list(dict.fromkeys(found))
@@ -1173,7 +1308,7 @@ def _rewrite_lines(client, prompt, texts, keep=lambda old, new: False, temperatu
     for attempt in range(2):
         try:
             response = client.models.generate_content(
-                model="gemini-2.5-flash-lite",
+                model=_model(),
                 contents=prompt,
                 config=_genai_types.GenerateContentConfig(response_mime_type="application/json", temperature=temperature),
             )
@@ -1629,16 +1764,71 @@ def _retry_or_raise(e, attempt, retry, label):
     raise RuntimeError(f"{label}: {e}")
 
 
+_REPAIR = ("Your previous output named the hiring company or used a banned word. Rewrite without it. "
+           "The candidate worked at HCL Technologies only")
+QA_RETRIED = []            # numbers of the jobs whose first answer failed the check, in this run
+
+
+def _number_of(job):
+    return f"#{job.get('num') or job.get('id')}"
+
+
+def _ask(client, prompt, system):
+    response = client.models.generate_content(
+        model=_model(),
+        contents=prompt,
+        config=_genai_types.GenerateContentConfig(
+            system_instruction=system,
+            response_mime_type="application/json",
+            temperature=WRITING_TEMPERATURE,
+        ),
+    )
+    return json.loads((response.text or "").strip())
+
+
+def _strings(answer):
+    """Every text in an answer, however it is nested."""
+    if isinstance(answer, str):
+        return [answer]
+    return [t for v in (answer.values() if isinstance(answer, dict) else answer if isinstance(answer, list) else ()) for t in _strings(v)]
+
+
+def _write_with_qa(job, write, retry, label, besides=""):
+    """Runs write(note) until its answer is clean. An answer that names the hiring company or uses
+    a banned word is written again ONCE, with the repair instruction. After that: FailedQA.
+    Bad JSON and a busy server have their own `retry` attempts."""
+    note, tries = "", 0
+    while True:
+        try:
+            return write(note)
+        except _Unclean as e:
+            if note:
+                raise FailedQA(str(e))
+            QA_RETRIED.append(_number_of(job))
+            shown = re.sub(_PLATFORMS, "[platform]", re.sub(_NEVER_NAMED, "[name]", str(e)))      # the log is public
+            print(f"  ⚠  QA retry {_number_of(job)}: {shown[:200]}")
+            note = f"\n\n{_REPAIR}{besides}.\nFound in it: {str(e)[:400]}"
+        except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as e:
+            if tries >= retry:
+                raise RuntimeError(f"{label} content parse failed after {retry + 1} attempts: {e}")
+            tries += 1
+            time.sleep(2)
+        except Exception as e:
+            _retry_or_raise(e, tries, retry, f"{label} API call failed")
+            tries += 1
+
+
 def generate_ai_content(job, retry=2):
     """
-    Call Google Gemini (gemini-2.5-flash-lite) with the elite recruiter system
+    Call Google Gemini (see _model) with the elite recruiter system
     prompt to generate resume bullets/skills/projects tailored to the JD.
 
     Returns (bullets, skills, projects_list) where projects_list is a list of
     (title_str, [bullet_str, ...]) tuples — same format make_resume() expects.
 
-    Raises RuntimeError on unrecoverable error so the caller falls back to the
-    static CONTENT templates.
+    Raises RuntimeError on unrecoverable error, and FailedQA if two answers in a
+    row name the hiring company or use a banned word, so the caller falls back to
+    the static content bank.
     """
     client = _gemini_client()
 
@@ -1675,7 +1865,7 @@ def generate_ai_content(job, retry=2):
 
 {jd_block}
 
-HIS BACKGROUND
+HARI_PROFILE
 {HARI_PROFILE}
 
 HIS WORK LINES (Software Engineer at HCL Technologies, all true)
@@ -1685,10 +1875,11 @@ HIS PROJECTS (the only ones he has)
 {project_lines}
 
 ═══════════════════════════════════════════════════════════════════════
-THE FIRST RULE: BULLETS AND PROJECTS CLAIM ONLY WHAT HE CAN BACK UP
+WHAT IS TRUE (wherever two of your rules disagree, this decides)
 ═══════════════════════════════════════════════════════════════════════
 R1. Every experience bullet is one of his work lines, worded for this JD. Every
-    project is one of his projects. Nothing else is his.
+    project is one of his projects under its own title: for rule 6 you pick the 2
+    that fit this JD best, you don't make one up.
 R2. The only tools allowed in experience bullets: Java 8, Spring Boot,
     microservices, REST APIs, Hibernate/JPA, JUnit, Mockito, Maven, Python, pandas,
     SQL, PostgreSQL, MySQL, Oracle, React, Angular, JavaScript, TypeScript, HTML,
@@ -1699,34 +1890,32 @@ R3. EVERY OTHER tool, platform, language, standard or method the JD names goes i
     Grafana, AI, LLMs, C++, Go, Active Directory and so on.
 R4. The JD's duties are not his work. If none of his work lines covers a duty,
     leave it out of the bullets.
-R5. No figures (style rule 4).
+R5. HARI_PROFILE has no measured results. So there is no metric to include: no
+    percentages, volumes, times, money, model scores or numbers of people, in
+    digits or in words.
+R6. The training examples show the style only. Their customers, tools, models and
+    figures are not his.
 
-WRITE IT IN THIS ORDER
-1. "jd_keywords": what a recruiter would search for: every tool, language, platform,
-   framework, protocol, standard and technical method the JD names, in the JD's exact
-   spelling. NOT duties, job titles, teams, shifts, soft skills, degrees, years of
-   experience, company names or general words ("services", "users", "products").
-2. "bullets": EXACTLY 7, the one that matters most for this JD first. For each:
-     "jd"  : one thing this JD asks for, in its own words (7 different things)
-     "from": the work line that comes closest (7 different work lines)
-     "terms": 0-2 words the JD uses for something this work line already says. None is fine.
-     "text": the work line for this reader, in plain words: built, wrote, fixed, checked.
-             Keep its work, its tools and its length, use the terms, leave out what
-             doesn't matter here. Never add a clause, a purpose, a result or a second
-             client. If the line fits as it is, copy it.
+WHAT TO WRITE
+1. "bullets": EXACTLY 7 strings, the one that matters most for this JD first. Each one
+   is a different work line, retold for this reader: the same work and tools, about the
+   same length, with the JD's own words for what the line already says. Plain words:
+   built, wrote, fixed, checked. Never add a purpose, a result or a second client.
    The mix for this kind of job: {mix}
    If the JD is clearly about something else, follow the JD.
    If the job is customer-facing engineering (forward deployed, solutions, customer
    or implementation engineer), at least 2 bullets come from the work lines about
    users, requirements, UAT and stakeholders.
-3. "projects": the 2 that suit this JD best and nothing unrelated. {project_hint}
-   For each: "from" (its number) and "bullets" (its 3 lines, in the same order, worded
-   for this JD). Same work, same tools, nothing added.
-4. "skills": 5-7 lines in this exact format:
+2. "projects": EXACTLY 2 of his projects, the ones that suit this JD best and nothing
+   unrelated. {project_hint}
+   "title" exactly as it stands above, "bullets": its 3 lines, in the same order, worded
+   for this JD. Same work, same tools, nothing added.
+3. "skills": 5-7 lines in this exact format:
    "<b>Category Name</b>  –  item1, item2, item3."
-   EVERY one of your jd_keywords is in there, in the JD's exact spelling (ATS systems
-   match exact strings), the most important first. Then his own skills that suit this
-   JD, and only those: no Power BI for a back-end job, no React for a support job.
+   EVERY tool, language, platform, framework, protocol, standard and technical method the
+   JD names is in there, in the JD's exact spelling (ATS systems match exact strings), the
+   most important first. Then his own skills that suit this JD, and only those: no Power BI
+   for a back-end job, no React for a support job.
    At most 9 items per line. Only real skills: no duties, job titles or soft skills.
    Never a certificate, degree, clearance or spoken language: he has those or he
    hasn't, and the resume lists the ones he has elsewhere.
@@ -1751,60 +1940,34 @@ Bullets carry <b>bold</b> tags around one or two key terms (HTML).
 
 Return ONLY this JSON:
 {{
-  "jd_keywords": ["...", "..."],
-  "bullets": [
-    {{"jd": "what the JD asks for", "from": "W4", "terms": ["..."], "text": "Bullet 1 with <b>bold</b>..."}},
-    {{"jd": "...", "from": "W11", "terms": ["..."], "text": "Bullet 2..."}},
-    ... 7 in total
-  ],
+  "bullets": ["Bullet 1 with <b>bold</b>...", "...", ... 7 in total],
+  "skills": ["<b>Category</b>  –  skill1, skill2, skill3.", "..."],
   "projects": [
-    {{"from": "P2", "bullets": ["...", "...", "..."]}},
-    {{"from": "P5", "bullets": ["...", "...", "..."]}}
-  ],
-  "skills": ["<b>Category</b>  –  skill1, skill2, skill3.", "..."]
+    {{"title": "one of his projects, as written above", "bullets": ["...", "...", "..."]}},
+    {{"title": "another one", "bullets": ["...", "...", "..."]}}
+  ]
 }}"""
 
-    note = ""
-    for attempt in range(retry + 1):
-        try:
-            response = client.models.generate_content(
-                model="gemini-2.5-flash-lite",
-                contents=user_content + note,
-                config=_genai_types.GenerateContentConfig(
-                    system_instruction=ELITE_SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    temperature=0.7,
-                ),
-            )
-            raw = (response.text or "").strip()
+    def write(note):
+        data = _ask(client, user_content + note, ELITE_SYSTEM_PROMPT)
+        names.check([t for k in data if k != "skills" for t in _strings(data[k])], data["skills"])
+        lines = _read_bullets(data["bullets"], work, 7) + _read_projects(data["projects"], projects, 2)
+        _only_backed(client, title, description, lines, work)
+        if names.limited:
+            _second_look(client, company, lines)
+        names.check([l["text"] for l in lines], [])    # Gemini has corrected its lines in between
+        for line in lines:
+            line["text"] = names.take_out(line["text"])
+        _true_lines_back(lines, work, description)     # the last steps may have added something
+        _vary_verbs(lines)
+        for line in lines:
+            same = re.sub(r"</?b>", "", line["text"]) == re.sub(r"</?b>", "", line["true"])
+            line["text"] = _bold_for(line["true"] if same else line["text"], description, reworded=not same)
+        skills = names.clean_skills(_fit_skills(data["skills"], _tools_in(description), description, builds=_MOST[role][1] > 1))
+        names.check([t for l in lines for t in (l["project"], l["text"])], skills)
+        return [l["text"] for l in lines if not l["project"]], skills, _as_projects(lines)
 
-            data  = json.loads(raw)
-            lines = _read_bullets(data["bullets"], work, 7) + _read_projects(data["projects"], projects, 2)
-            _only_backed(client, title, description, lines, work)
-            if names.limited:
-                _second_look(client, company, lines)
-            asked  = data.get("jd_keywords") if isinstance(data.get("jd_keywords"), list) else []
-            skills = _fit_skills(data["skills"], asked + _tools_in(description), description, builds=_MOST[role][1] > 1)
-            found  = names.to_rewrite(*(l["text"] for l in lines), *skills)
-            if found and attempt < retry:
-                note = _rewrite_note(found)
-                continue
-            for line in lines:
-                line["text"] = names.take_out(line["text"])
-            _true_lines_back(lines, work, description)     # the last steps may have added something
-            _vary_verbs(lines)
-            for line in lines:
-                same = re.sub(r"</?b>", "", line["text"]) == re.sub(r"</?b>", "", line["true"])
-                line["text"] = _bold_for(line["true"] if same else line["text"], description, reworded=not same)
-            return [l["text"] for l in lines if not l["project"]], names.clean_skills(skills), _as_projects(lines)
-
-        except (json.JSONDecodeError, KeyError, TypeError) as e:
-            if attempt < retry:
-                time.sleep(2)
-                continue
-            raise RuntimeError(f"Gemini content parse failed after {retry+1} attempts: {e}")
-        except Exception as e:
-            _retry_or_raise(e, attempt, retry, "Gemini API call failed")
+    return _write_with_qa(job, write, retry, "Gemini")
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1940,47 +2103,29 @@ Return ONLY this JSON (no markdown fences):
   "projects":  [{{"from": "P1", "bullets": ["...", "..."]}}]
 }}"""
 
-    note = ""
-    for attempt in range(retry + 1):
-        try:
-            response = client.models.generate_content(
-                model="gemini-2.5-flash-lite",
-                contents=user_content + note,
-                config=_genai_types.GenerateContentConfig(
-                    system_instruction=TS_SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    temperature=0.6,
-                ),
-            )
-            data = json.loads((response.text or "").strip())
-            out   = {"current": data["current"][:4], "skills": _no_papers(data["skills"], description)}
-            if len(out["current"]) != 4 or len(data["hcl_java"]) < 3 or len(data["hcl_prod"]) < 4:
-                raise KeyError("wrong bullet counts")
-            lines = _read_bullets(data["hcl_java"][:3] + data["hcl_prod"][:4], work, 7) + _read_projects(data["projects"], projects, 1)
-            _only_backed(client, title, description, lines, work)
-            out["current"] = [b if not _FIGURE.search(_NOT_A_FIGURE.sub(" ", b)) else TS_STATIC["current"][n]
-                              for n, b in enumerate(out["current"])]
-            found = names.to_rewrite(*out["current"], *out["skills"], *(l["text"] for l in lines))
-            if found and attempt < retry:
-                note = _rewrite_note(found)
-                continue
-            for line in lines:
-                line["text"] = names.take_out(line["text"])
-            _true_lines_back(lines, work, description)
-            _vary_verbs(lines)
-            hcl = [l["text"] for l in lines if not l["project"]]
-            out.update(current=[names.take_out(b) for b in out["current"]], skills=names.clean_skills(out["skills"]),
-                       hcl_java=hcl[:3], hcl_prod=hcl[3:], projects=_as_projects(lines))
-            if _TS_NAMES.search(json.dumps(out)):
-                raise KeyError("a name that must not be there")
-            return out
-        except (json.JSONDecodeError, KeyError, TypeError) as e:
-            if attempt < retry:
-                time.sleep(2)
-                continue
-            raise RuntimeError(f"T&S Gemini parse failed after {retry+1} attempts: {e}")
-        except Exception as e:
-            _retry_or_raise(e, attempt, retry, "T&S Gemini API call failed")
+    def write(note):
+        data = _ask(client, user_content + note, TS_SYSTEM_PROMPT)
+        names.check([t for k in data if k != "skills" for t in _strings(data[k])], data["skills"])
+        out  = {"current": data["current"][:4], "skills": _no_papers(data["skills"], description)}
+        if len(out["current"]) != 4 or len(data["hcl_java"]) < 3 or len(data["hcl_prod"]) < 4:
+            raise KeyError("wrong bullet counts")
+        lines = _read_bullets(data["hcl_java"][:3] + data["hcl_prod"][:4], work, 7) + _read_projects(data["projects"], projects, 1)
+        _only_backed(client, title, description, lines, work)
+        names.check([l["text"] for l in lines], [])
+        out["current"] = [names.take_out(b) if not _FIGURE.search(_NOT_A_FIGURE.sub(" ", b)) else TS_STATIC["current"][n]
+                          for n, b in enumerate(out["current"])]
+        for line in lines:
+            line["text"] = names.take_out(line["text"])
+        _true_lines_back(lines, work, description)
+        _vary_verbs(lines)
+        hcl = [l["text"] for l in lines if not l["project"]]
+        out.update(skills=names.clean_skills(out["skills"]), hcl_java=hcl[:3], hcl_prod=hcl[3:], projects=_as_projects(lines))
+        if _TS_NAMES.search(json.dumps(out)):
+            raise KeyError("a name that must not be there")
+        names.check([*out["current"], *(t for l in lines for t in (l["project"], l["text"]))], out["skills"])
+        return out
+
+    return _write_with_qa(job, write, retry, "T&S Gemini", besides=", besides his current Trust & Safety role")
 
 
 def make_ts_resume(filename, content):
@@ -2148,15 +2293,20 @@ def generate_for_jobs(jobs_to_generate=None, force_regen=False, deadline=None):
 
     use_ai = _ai_available()
     if use_ai:
-        print(f"  🤖  Gemini AI generation enabled (gemini-2.5-flash-lite)")
+        print(f"  🤖  Gemini AI generation enabled ({_model()})")
     else:
         print(f"  📋  Using static templates (set GEMINI_API_KEY to enable AI generation)")
 
     generated = skipped = errors = ai_ok = ai_fallback = 0
+    failed_qa = []
+    QA_RETRIED.clear()
     permanent_ai_failures = 0     # consecutive
 
     def _note_ai_failure(e):
         nonlocal use_ai, permanent_ai_failures
+        if isinstance(e, FailedQA):
+            failed_qa.append(_number_of(job))
+            print(f"  ⚠  FAILED_QA {_number_of(job)}: two answers named the hiring company or used a banned word, so this one is from the static content bank")
         if any(k in str(e) for k in _PERMANENT_AI_ERRORS):
             permanent_ai_failures += 1
             if permanent_ai_failures >= AI_PERMANENT_FAILURE_LIMIT and use_ai:
@@ -2235,8 +2385,9 @@ def generate_for_jobs(jobs_to_generate=None, force_regen=False, deadline=None):
         made[job["resume"]] = how
 
     print(f"\n✅  Generated: {generated}  |  Skipped: {skipped}  |  Errors: {errors}")
-    if use_ai:
-        print(f"    AI success: {ai_ok}  |  Fell back to template: {ai_fallback}")
+    if _ai_available():
+        print(f"    AI success: {ai_ok}  |  Needed the QA retry: {len(QA_RETRIED)}  |  Fell back to the static bank: {ai_fallback}"
+              + (f"  |  FAILED_QA: {', '.join(failed_qa)}" if failed_qa else ""))
     return made
 
 
