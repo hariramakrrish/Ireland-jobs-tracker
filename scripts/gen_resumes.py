@@ -607,6 +607,166 @@ def slug(text):
     return re.sub(r"\s+", "_", text)[:40]
 
 # ═══════════════════════════════════════════════════════════════════
+# NAMES THAT MUST NOT BE ON A RESUME
+# ═══════════════════════════════════════════════════════════════════
+# Telling the model isn't enough. On 2026-12-26 a number of unsent resumes
+# claimed work for the company they were written for ("managing the Meta
+# production fleet", "NetApp's storage operating system"), copied out of the ad.
+# So the names are taken out of the ad before the model reads it, and its answer
+# is checked.
+
+# Hari's current employer, and that employer's client: never on any resume.
+_EMPLOYER = r"\b(?i:accenture)\b"
+_CLIENT   = (r"(?:\b(?:Meta|META)\b(?!-|\s+(?:tags?|descriptions?|data|analys[ei]s|learning|programming|model\w*)\b)"
+             r"|\b(?i:facebook|instagram|whatsapp|oculus)\b)")
+_CLIENT   = rf"{_CLIENT}(?:(?:\s*[,/&]\s*|\s+)(?:(?:and|or)\s+)?{_CLIENT})*"      # "Facebook, Instagram and WhatsApp"
+_CLIENT_PRODUCTS = [          # what an ad's mentions of them turn into
+    (r"\b(?:Meta|Oculus)\s+(?:Quest|Rift)\b(?:\s+(?:\d\w?|Pro)\b)?", "VR headset"),
+    (r"\b(?i:meta|facebook|instagram)(?:\s*(?:,|/|&|and)\s*(?i:meta|facebook|instagram))*\s+(?i:ads?)\b(?:\s+(?i:manager)\b)?",
+     "social media ads"),
+]
+
+# Companies whose name is also a technology he can list as a skill. The name may
+# stay, but not as a place he worked at or for ("across Amazon", "Cisco's portfolio").
+_ALSO_A_TECHNOLOGY = {
+    "adobe", "amazon", "amazon web services", "apple", "atlassian", "autodesk", "aws", "cisco", "citrix",
+    "cloudflare", "confluent", "crowdstrike", "databricks", "datadog", "docker", "dynatrace", "elastic",
+    "fortinet", "genesys", "github", "gitlab", "google", "google cloud", "grafana", "hashicorp", "honeycomb", "ibm", "jamf",
+    "microsoft", "mongodb", "mulesoft", "new relic", "nvidia", "okta", "openai", "oracle", "palo alto networks", "qlik",
+    "red hat", "redis", "salesforce", "sap", "sas", "servicenow", "snowflake", "splunk", "tableau", "twilio",
+    "uipath", "unity", "vmware", "workday", "zendesk",
+}
+# Words that say nothing about which company it is ("IT Solutions Ltd" is not "IT").
+_TOO_GENERAL = set("""ai it hr data digital cloud software tech technology technologies global smart core next web
+    mobile security network networks system systems solutions services service recruitment engineering health
+    healthcare energy finance financial group irish ireland dublin cork galway limerick european europe american
+    british national international university college institute bank trinity north south east west first new
+    general united public central city consulting talent people partners life science sciences medical pharma
+    research business manufacturing payments risk controls information resources search""".split())
+_COMPANY_FORM = re.compile(
+    r"(?i)[\s,.&]+(?:ltd|limited|inc|plc|llc|llp|gmbh|ag|dac|group|holdings?|ireland|uk|emea|europe|international|"
+    r"global|corporation|corp|company|co|technologies|technology|solutions|services|systems|recruitment)\.?$")
+_JOINING_WORD = (r"(?:and|or|to|for|in|on|of|with|by|as|at|from|into|across|using|via|through|is|are|was|were|has|"
+                 r"have|had|will|can|may|that|which|who|while|after|before|we|you|our|your|the|a|an|it|its|not|"
+                 r"but|so|if|when|where)\b")
+_ARTICLE = r"(?:\b(?:[Tt]he|[Aa]n?)\s+)?"
+
+
+def _is_ordinary_word(name, ad):
+    """"Three" or "Toast": a name that can also be a normal word in this ad."""
+    return name != name.lower() and bool(re.search(
+        rf"(?<![\w.@/-]){re.escape(name.lower())}(?![\w@-]|\.\w)", f"{HARI_PROFILE}\n{ad}"))
+
+
+def _company_names(company, ad):
+    """Every way the ad may write the hiring company's name, longest first."""
+    base = re.split(r"\s*[(|]|\s+[-–—]\s+|\s+in\s+the\s+|\s+formerly\s+", company.strip())[0].strip(" ,.&")
+    short = base
+    while _COMPANY_FORM.search(short) and _COMPANY_FORM.sub("", short).strip(" ,.&"):
+        short = _COMPANY_FORM.sub("", short).strip(" ,.&")
+    short = re.sub(r"\.(?:com|io|ai|ie|net|org)$", "", re.sub(r"^(?i:the)\s+", "", short))
+    names = [base, short, re.sub(r"(?<=[a-z])(?=[A-Z])", " ", short)]
+    if short.lower().startswith("jpmorgan"):
+        names += ["JPMorgan", "J.P. Morgan", "JP Morgan"]
+    # "Lockton Re" is often just "Lockton" in the ad.
+    words = short.split()
+    for k in range(1, len(words)):
+        part = " ".join(words[:k])
+        if part.isupper() and len(part) < 4:
+            continue                       # too short to be sure: "Arista EOS" at EOS IT
+        if part.lower() in _ALSO_A_TECHNOLOGY:
+            names.append(part)
+        elif words[k - 1][0].isupper() and not (k == 1 and _is_ordinary_word(part, ad)):
+            alone = re.findall(rf"\b{re.escape(part)}\b(?!\s+{re.escape(words[k])})", ad)
+            if len(alone) >= (2 if k == 1 else 1):
+                names.append(part)
+    names = {n for n in names if len(n) > 1 and n.lower() not in _TOO_GENERAL}
+    # "Irish Manufacturing Research (IMR)", and its teams: "Lockton Re Capital Markets (LRCM)".
+    # The name has to be part of the initials: Amazon's "Relational Database Service (RDS)" is a product.
+    for phrase, letters in re.findall(r"((?:[A-Z][\w&.'-]*\s+(?:(?:of|and|for|the|&)\s+)?){2,7})\(([A-Z]{2,6})\)",
+                                      f"{company}\n{ad}"):
+        whole = re.search("(?i)" + ".*?".join(rf"\b{c}" for c in letters) + r"\S*\s*$", phrase)
+        if whole and any(whole.group(0).lower().startswith(n.lower()) for n in names) and (
+                letters == "AWS" or not any(n.lower() in _ALSO_A_TECHNOLOGY for n in names)):
+            names = names | {letters}
+    return sorted(names, key=len, reverse=True)
+
+
+class ForbiddenNames:
+    """The names one resume must not contain: the confidential ones and the hiring company's."""
+
+    def __init__(self, company, ad=""):
+        self.blocked, self.limited = [], []
+        # He really did work at HCL, so that name stays when HCL is hiring.
+        for name in [] if "hcl" in company.lower() else _company_names(company, ad):
+            rx = r"\s+".join(map(re.escape, name.split()))
+            if " " not in name:
+                rx = "|".join({rx, rx.upper(), rx.capitalize() if len(name) > 3 and name.isupper() else rx})
+            elif not all(w.lower() in _TOO_GENERAL for w in name.split()):
+                rx = f"(?i:{rx})"          # "LOCKTON RE" too, but "global payments" isn't Global Payments
+            rx = rf"(?<![\w@/.])(?:{rx})(?![\w@]|\.(?:com|io|ai|ie|net|org|co)\b)"
+            unclear = name.lower() in _ALSO_A_TECHNOLOGY or (" " not in name and _is_ordinary_word(name, ad))
+            (self.limited if unclear else self.blocked).append(rx)
+        self.blocked = [(rx, "the company") for rx in self.blocked + [_EMPLOYER]] + [(_CLIENT, "a large-scale online platform")]
+
+    @staticmethod
+    def _as_an_employer(rx):
+        return [(rf"{_ARTICLE}{rx}['’]s\b", "the company's"),
+                (rf"\b((?i:at|inside|join|joined|joining|across|within|throughout)\s+){rx}(?=\s*(?:$|[.,;:!?)])|\s+{_JOINING_WORD})", r"\1the company"),
+                (rf"{rx}\s+(?=(?i:products|product (?:teams?|engineering)|teams?|business units?|customers?|clients?|engineering|engineers?|portfolio|"
+                 r"employees|staff|stakeholders?|partners?|offices?)\b)", "")]
+
+    def find(self, *parts):
+        """The forbidden names in these texts, each with a few words around it."""
+        rules = [rx for rx, _ in self.blocked] + [r for rx in self.limited for r, _ in self._as_an_employer(rx)]
+        out = []
+        for text in parts:
+            text = re.sub(r"</?b>", "", text)
+            out += [text[max(0, m.start() - 25): m.end() + 25].strip() for rx in rules for m in re.finditer(rx, text)]
+        return out
+
+    def take_out(self, text):
+        """The same text without the names, still readable."""
+        for rx, words in _CLIENT_PRODUCTS:
+            text = re.sub(rx, words, text)
+        for rx, words in self.blocked:
+            text = re.sub(rf"<b>\s*({rx}(?:['’]s)?)\s*</b>", r"\1", text)
+            text = re.sub(rf"{_ARTICLE}{rx}['’]s\b", f"{words}'s", text)
+            # "the Meta production fleet" → "the production fleet", "a Meta engineer" → "an engineer"
+            text = re.sub(rf"\b([Aa])n?\s+{rx}\s+(?!{_JOINING_WORD})(?=([A-Za-z]))",
+                          lambda m: m.group(1) + ("n " if m.group(2) in "aeiouAEIOU" else " "), text)
+            text = re.sub(rf"{rx}\s+(?!{_JOINING_WORD})(?=[A-Za-z])", "", text)
+            text = re.sub(rf"{_ARTICLE}{rx}", words, text)
+        for rx in self.limited:
+            for use, words in self._as_an_employer(rx):
+                text = re.sub(use, words, text)
+        return text
+
+    def clean_ad(self, ad):
+        """The ad without the names. Bold tags go first: one ad had "Telny</b>x"."""
+        return self.take_out(re.sub(r"</?(?:b|strong|i|em|u|span)\b[^>]*>", "", ad))
+
+    def clean_skills(self, lines):
+        """Skill lines without the items that name them."""
+        out = []
+        for line in lines:
+            if self.find(line):
+                head, dash, items = line.partition("–")
+                items = [i for i in re.split(r",\s*", items.strip().rstrip(".")) if i and not self.find(i)]
+                if not items:
+                    continue
+                line = f"{self.take_out(head)}{dash}  {', '.join(items)}."
+            out.append(line)
+        return out
+
+
+def _rewrite_note(names_found):
+    return ("\n\nYOUR LAST ANSWER WAS REJECTED because it names a company it must not name: "
+            + "; ".join(f'"…{n}…"' for n in names_found[:4])
+            + ". Write the whole JSON again. Describe that work in general terms, as work done at HCL Technologies.")
+
+
+# ═══════════════════════════════════════════════════════════════════
 # AI-TAILORED GENERATION  (primary path)
 # ═══════════════════════════════════════════════════════════════════
 
@@ -669,6 +829,10 @@ def generate_ai_content(job, retry=2):
     company     = _s(job.get("company", "")).strip()
     description = (_s(job.get("description")) or "").strip()
 
+    names = ForbiddenNames(company, description)
+    title, description = names.take_out(title), names.clean_ad(description)
+    company_line = '(withheld: the ad below says "the company")' if description else company
+
     if description:
         jd_block = f"""Full Job Description (anchor every bullet/skill/project to this):
 ---
@@ -685,7 +849,7 @@ def generate_ai_content(job, retry=2):
 
 TARGET ROLE:
   Title   : {title}
-  Company : {company}
+  Company : {company_line}
 
   (Ignore any 'category' label inferred elsewhere — it is auto-assigned by the
   scraper and is frequently WRONG. The JD body below is the only thing to
@@ -774,9 +938,11 @@ HC-2. IF THE ROLE SHAPE FROM STEP 0 Q2 IS CUSTOMER-FACING ENGINEERING
           facing language. If only "cross-functional teams" appears,
           your output is REJECTED and you must rewrite.
 
-HC-3. NEITHER THE COMPANY NAME (from the JD) NOR THE LITERAL JD JOB TITLE
-      may appear anywhere in the resume body. If your draft contains
-      either, REJECT and rewrite.
+HC-3. NEITHER THE HIRING COMPANY'S NAME NOR THE LITERAL JD JOB TITLE may
+      appear anywhere in the resume body. If your draft contains either,
+      REJECT and rewrite. In the ad, the name has been replaced by "the
+      company". Hari has NEVER worked there: his bullets are HCL work, never
+      work on that company's own products, platform, fleet, teams or customers.
 
 HC-3b. NEVER FABRICATE SPECIFIC NAMED REAL-WORLD CLIENT PROJECTS, SITES,
       OR LOCATIONS. Hari worked at HCL Technologies on a financial-services
@@ -1180,11 +1346,12 @@ Return ONLY a valid JSON object with this exact structure (no markdown fences):
 Requirements: exactly 7 experience bullets, 5-7 skill lines, exactly 2 projects.
 Return ONLY the JSON object — no markdown fences, no commentary."""
 
+    note = ""
     for attempt in range(retry + 1):
         try:
             response = client.models.generate_content(
                 model="gemini-2.5-flash-lite",
-                contents=user_content,
+                contents=user_content + note,
                 config=_genai_types.GenerateContentConfig(
                     system_instruction=ELITE_SYSTEM_PROMPT,
                     response_mime_type="application/json",
@@ -1197,7 +1364,12 @@ Return ONLY the JSON object — no markdown fences, no commentary."""
             bullets  = data["bullets"]
             skills   = data["skills"]
             projects = [(p["title"], p["bullets"]) for p in data["projects"]]
-            return bullets, skills, projects
+            found = names.find(*bullets, *skills, *(t for title_, bl in projects for t in (title_, *bl)))
+            if found and attempt < retry:
+                note = _rewrite_note(found)
+                continue
+            return ([names.take_out(b) for b in bullets], names.clean_skills(skills),
+                    [(names.take_out(t), [names.take_out(b) for b in bl]) for t, bl in projects])
 
         except (json.JSONDecodeError, KeyError, TypeError) as e:
             if attempt < retry:
@@ -1214,14 +1386,15 @@ Return ONLY the JSON object — no markdown fences, no commentary."""
 # single-role HCL format above.
 # ═══════════════════════════════════════════════════════════════════
 TS_EXP_HEADER   = "Professional Experience  —  3.5+ Years"
-TS_ACCENTURE_HDR = ("Trust &amp; Safety Agent  —  Accenture, Dublin, Ireland", "Jul 2026 – Present")
-TS_HCL_HDR       = ("Software Engineer  —  HCL Technologies, Chennai, India", "Sep 2021 – Jan 2025")
+# Hari asked on 2026-12-26 for the employer's name to stay off his resumes.
+TS_CURRENT_HDR  = ("Trust &amp; Safety Agent  —  Professional Services Firm, Dublin, Ireland", "Jul 2026 – Present")
+TS_HCL_HDR      = ("Software Engineer  —  HCL Technologies, Chennai, India", "Sep 2021 – Jan 2025")
 
-# The Accenture engagement's client must never be identifiable on the resume.
-_TS_CLIENT_LEAK = re.compile(r"(?i)\b(meta|facebook|instagram|whatsapp|messenger|threads|oculus)\b")
+# Neither that employer nor its client may be identifiable on the resume.
+_TS_CLIENT_LEAK = re.compile(r"(?i)\b(accenture|meta|facebook|instagram|whatsapp|messenger|threads|oculus)\b")
 
 TS_STATIC = {
-    "accenture": [
+    "current": [
         "Review and action high volumes of user-generated content and account reports against detailed <b>community standards</b> and <b>policy guidelines</b>, consistently meeting daily quality and productivity targets.",
         "Investigate escalated cases involving harassment, hate speech, scams, and inauthentic behaviour, documenting each <b>enforcement decision</b> with clear rationale for audit and calibration.",
         "Identify emerging <b>abuse patterns</b> and policy gaps during queue reviews and flag trends to team leads and policy specialists to refine enforcement guidelines.",
@@ -1254,11 +1427,11 @@ TS_STATIC = {
     ],
 }
 
-TS_SYSTEM_PROMPT = """You are an elite recruiter specialising in Trust & Safety, content moderation, integrity, and online-risk roles. You write resume content for one candidate (HARI_PROFILE plus his current Accenture role) tailored to a specific Trust & Safety JD.
+TS_SYSTEM_PROMPT = """You are an elite recruiter specialising in Trust & Safety, content moderation, integrity, and online-risk roles. You write resume content for one candidate (HARI_PROFILE plus his current Trust & Safety role) tailored to a specific Trust & Safety JD.
 
 WRITING STYLE:
 1. Never use: 'spearheaded', 'leveraged', 'leveraging', 'utilized', 'utilising', 'testament', 'revolutionized', 'fostered', 'dynamic', 'robust', 'driven', 'cutting-edge', 'proven track record'.
-2. Lead each bullet with a strong verb, never repeating a starting verb. Accenture bullets use PRESENT tense (current role); HCL bullets use PAST tense.
+2. Lead each bullet with a strong verb, never repeating a starting verb. Bullets of the current role use PRESENT tense; HCL bullets use PAST tense.
 3. Mirror the JD's exact terminology (e.g. "policy enforcement", "community guidelines", "escalations", "risk assessment", "content review"). No hedging language.
 4. Never name the hiring company anywhere in the output.
 5. Never use the banking-standard terms: SWIFT, MT103, ISO 20022, SEPA, PSD2, Open Banking, BFSI.
@@ -1273,6 +1446,9 @@ def generate_ts_ai_content(job, retry=2):
     title       = _s(job.get("title", "")).strip()
     company     = _s(job.get("company", "")).strip()
     description = _s(job.get("description")).strip()
+    names = ForbiddenNames(company, description)
+    title, description = names.take_out(title), names.clean_ad(description)
+    company_line = '(withheld: the ad below says "the company")' if description else company
     jd_block = (f"Full Job Description:\n---\n{description[:6000]}\n---" if description
                 else f"No JD body available. Infer requirements from Title='{title}', Company='{company}'.")
 
@@ -1280,7 +1456,8 @@ def generate_ts_ai_content(job, retry=2):
 {HARI_PROFILE}
 
 CURRENT ROLE (most recent, add to the profile above):
-  Accenture, Dublin, Ireland — Trust & Safety Agent (Jul 2026 – Present)
+  Trust & Safety Agent at a professional services firm in Dublin (Jul 2026 –
+  Present). The employer's name is confidential.
   Reviews and actions user-generated content and account reports against a
   large-scale online platform's community standards and policies; investigates
   escalated abuse cases (harassment, hate speech, scams, inauthentic behaviour,
@@ -1289,15 +1466,18 @@ CURRENT ROLE (most recent, add to the profile above):
 
 TARGET ROLE:
   Title   : {title}
-  Company : {company}
+  Company : {company_line}
 
 {jd_block}
 
 HARD CONSTRAINTS — violation = rewrite before answering:
-TS-1. The Accenture engagement's client must NEVER be identifiable. Never write
-      Meta, Facebook, Instagram, WhatsApp, Messenger, Threads, Oculus, or any
-      product of that client. Say "a large-scale online platform" if needed.
-TS-2. "accenture": EXACTLY 4 bullets, present tense, tailored to this JD's
+TS-1. Neither the current role's employer nor its client may EVER be
+      identifiable. Never name an employer for that role. Never write Meta,
+      Facebook, Instagram, WhatsApp, Messenger, Threads, Oculus, or any product
+      of that client. Say "a large-scale online platform" if needed. Never name
+      the hiring company either ("the company" in the ad): he has never worked
+      on its products or teams.
+TS-2. "current": EXACTLY 4 bullets, present tense, tailored to this JD's
       Trust & Safety duties (moderation, policy, escalations, investigations,
       quality, risk — whatever the JD emphasises).
 TS-3. "hcl_java": EXACTLY 3 bullets about Java development (Spring Boot, REST
@@ -1316,18 +1496,19 @@ TS-7. Keep every bullet under ~30 words so the resume fits on two pages.
 
 Return ONLY this JSON (no markdown fences):
 {{
-  "accenture": ["...", "...", "...", "..."],
+  "current":   ["...", "...", "...", "..."],
   "hcl_java":  ["...", "...", "..."],
   "hcl_prod":  ["...", "...", "...", "..."],
   "skills":    ["<b>Category</b>  –  item, item, item.", "..."],
   "projects":  [{{"title": "Project Name (MSc Data Analytics)", "bullets": ["...", "..."]}}]
 }}"""
 
+    note = ""
     for attempt in range(retry + 1):
         try:
             response = client.models.generate_content(
                 model="gemini-2.5-flash-lite",
-                contents=user_content,
+                contents=user_content + note,
                 config=_genai_types.GenerateContentConfig(
                     system_instruction=TS_SYSTEM_PROMPT,
                     response_mime_type="application/json",
@@ -1336,17 +1517,25 @@ Return ONLY this JSON (no markdown fences):
             )
             data = json.loads((response.text or "").strip())
             out = {
-                "accenture": data["accenture"][:4],
+                "current":   data["current"][:4],
                 "hcl_java":  data["hcl_java"][:3],
                 "hcl_prod":  data["hcl_prod"][:4],
                 "skills":    data["skills"],
                 "projects":  [(p["title"], p["bullets"]) for p in data["projects"][:1]],
             }
-            if (len(out["accenture"]) != 4 or len(out["hcl_java"]) != 3
+            if (len(out["current"]) != 4 or len(out["hcl_java"]) != 3
                     or len(out["hcl_prod"]) != 4 or not out["projects"]):
                 raise KeyError("wrong bullet counts")
-            blob = json.dumps(out)
-            if _TS_CLIENT_LEAK.search(blob):
+            lists = ("current", "hcl_java", "hcl_prod")
+            texts = [b for k in lists for b in out[k]] + out["skills"] + [t for p in out["projects"] for t in (p[0], *p[1])]
+            found = names.find(*texts)
+            if found and attempt < retry:
+                note = _rewrite_note(found)
+                continue
+            out.update({k: [names.take_out(b) for b in out[k]] for k in lists})
+            out["skills"]   = names.clean_skills(out["skills"])
+            out["projects"] = [(names.take_out(t), [names.take_out(b) for b in bl]) for t, bl in out["projects"]]
+            if _TS_CLIENT_LEAK.search(json.dumps(out)):
                 raise KeyError("client name leaked")
             return out
         except (json.JSONDecodeError, KeyError, TypeError) as e:
@@ -1360,8 +1549,8 @@ Return ONLY this JSON (no markdown fences):
 
 def make_ts_resume(filename, content):
     roles = [
-        (*TS_ACCENTURE_HDR, content["accenture"]),
-        (*TS_HCL_HDR,       content["hcl_java"] + content["hcl_prod"]),
+        (*TS_CURRENT_HDR, content["current"]),
+        (*TS_HCL_HDR,     content["hcl_java"] + content["hcl_prod"]),
     ]
     make_resume(filename, [], content["skills"], content["projects"], CERTS,
                 roles=roles, exp_header=TS_EXP_HEADER,
@@ -1377,6 +1566,12 @@ def make_resume(filename, exp_bullets, skills, proj_list, certs,
     # roles: optional list of (left_header, right_dates, bullets). When None,
     # the single HCL role is rendered from exp_bullets (every domain except
     # Trust & Safety uses this default path).
+    text = " ".join([*exp_bullets, *skills, *certs, *(x for t, bl in proj_list for x in (t, *bl)),
+                     *(x for left, _, bl in roles or [] for x in (left, *bl))])
+    confidential = re.search(f"{_EMPLOYER}|{_CLIENT}", text)
+    if confidential:
+        raise ValueError(f"not written: it names {confidential.group(0)}")
+
     # Always use compress=0 so the PDF is never < 8 KB.
     # (compress=1 can produce tiny PDFs whose story is already consumed when
     # we try to rebuild, resulting in a blank 931-byte file.)
@@ -1455,6 +1650,10 @@ def make_resume(filename, exp_bullets, skills, proj_list, certs,
         story.append(Paragraph(f"•&nbsp;&nbsp;{c}", cert_s))
 
     doc.build(story)
+    # A long page 1 runs over, and the page break then makes a third page: two is the limit.
+    if page_break_before_certs and doc.page > 2:
+        return make_resume(filename, exp_bullets, skills, proj_list, certs, roles, exp_header,
+                           page_break_before_certs=False)
 
     # ── Minimum-size guard for portals that reject tiny files ──────────────
     # Some applicant-tracking systems (e.g. IrishJobs.ie via Reperio Talent)
