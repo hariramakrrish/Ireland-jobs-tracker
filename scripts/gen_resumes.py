@@ -1506,13 +1506,22 @@ def _terms(text):
 _WEIGHT = {t: w for w, words in reversed(_SAYS) for t in _terms(words)}
 
 
-def _bold_for(line, ad):
-    """Bold on the one or two terms of the line that the ad uses too, or on its first tool."""
+def _bold_for(line, ad, reworded=False):
+    """Bold on the one or two terms of the line that the ad uses too. If there are none, his own
+    lines keep the bold they have and reworded ones get it on their first tool."""
     plain, wanted = re.sub(r"</?b>", "", line), set(_terms(ad))
-    found = [m for m in _TO_BOLD.finditer(plain) if set(_terms(m.group(0))) <= wanted][:2] or list(_TO_BOLD.finditer(plain))[:1]
+    found = [m for m in _TO_BOLD.finditer(plain) if set(_terms(m.group(0))) <= wanted][:2]
+    if not found and not reworded:
+        return line
+    found = found or list(_TO_BOLD.finditer(plain))[:1]
     for m in reversed(found):
         plain = plain[:m.start()] + "<b>" + m.group(0) + "</b>" + plain[m.end():]
     return plain
+
+
+def _tools_in(ad):
+    """The tools an ad names, the most mentioned first."""
+    return [t for t, _ in collections.Counter(m.group(0) for m in _A_TOOL.finditer(ad)).most_common(40)]
 
 
 def pick_for_the_ad(job, skills=None):
@@ -1565,8 +1574,7 @@ def pick_for_the_ad(job, skills=None):
     first = next((p for p in rank if must and re.search(must, p[0])), rank[0])
     pair  = [first, next(p for p in rank if p is not first)]
 
-    tools  = collections.Counter(m.group(0) for m in _A_TOOL.finditer(ad))
-    skills = _fit_skills(skills or CONTENT[role]["skills"], [t for t, _ in tools.most_common(40)], ad, builds=_MOST[role][1] > 1)
+    skills = _fit_skills(skills or CONTENT[role]["skills"], _tools_in(ad), ad, builds=_MOST[role][1] > 1)
     return [l["text"] for l in lines], names.clean_skills(skills), [(t, [_bold_for(b, ad) for b in bl]) for t, bl in pair]
 
 
@@ -1771,7 +1779,8 @@ Return ONLY this JSON:
             _only_backed(client, title, description, lines, work)
             if names.limited:
                 _second_look(client, company, lines)
-            skills = _fit_skills(data["skills"], data.get("jd_keywords"), description, builds=_MOST[role][1] > 1)
+            asked  = data.get("jd_keywords") if isinstance(data.get("jd_keywords"), list) else []
+            skills = _fit_skills(data["skills"], asked + _tools_in(description), description, builds=_MOST[role][1] > 1)
             found  = names.to_rewrite(*(l["text"] for l in lines), *skills)
             if found and attempt < retry:
                 note = _rewrite_note(found)
@@ -1781,7 +1790,8 @@ Return ONLY this JSON:
             _true_lines_back(lines, work, description)     # the last steps may have added something
             _vary_verbs(lines)
             for line in lines:
-                line["text"] = _bold_for(line["text"], description)
+                same = re.sub(r"</?b>", "", line["text"]) == re.sub(r"</?b>", "", line["true"])
+                line["text"] = _bold_for(line["true"] if same else line["text"], description, reworded=not same)
             return [l["text"] for l in lines if not l["project"]], names.clean_skills(skills), _as_projects(lines)
 
         except (json.JSONDecodeError, KeyError, TypeError) as e:
