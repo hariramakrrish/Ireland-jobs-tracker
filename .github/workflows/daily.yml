@@ -1,4 +1,7 @@
 name: Daily Job Search & Resume Generator
+run-name: >-
+  ${{ github.event_name == 'schedule' && 'Daily job search'
+  || format('Job search by hand: {0}, {1} days back{2}', inputs.sources, inputs.lookback_days, inputs.only_searches && ', only some searches' || '') }}
 
 on:
   schedule:
@@ -9,8 +12,11 @@ on:
         description: 'Days back to search (about 30 to catch up after a gap; Indeed caps at 14)'
         default: '3'
       sources:
-        description: 'Job boards to query, comma-separated (re-run just one after it failed)'
-        default: 'linkedin,indeed,glassdoor'
+        description: 'Where to look, comma-separated (companies = their own career sites, free)'
+        default: 'companies,linkedin,indeed,glassdoor'
+      only_searches:
+        description: 'Only these LinkedIn searches instead of the usual ones, comma-separated'
+        default: ''
       keep_credit:
         description: 'Stop searching when the Apify credit falls below this many dollars'
         default: '0.30'
@@ -31,7 +37,8 @@ env:
 jobs:
   # A scheduled run on a day when a manual scrape already ran (and wasn't
   # cancelled/failed) would re-scrape nearly the same jobs and burn Apify
-  # credit for almost nothing — skip it.
+  # credit for almost nothing — skip it. (Not after one that left out LinkedIn
+  # or most of its searches.)
   guard:
     runs-on: ubuntu-latest
     outputs:
@@ -45,8 +52,9 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             today=$(date -u +%Y-%m-%d)
             n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow daily.yml \
-                  --event workflow_dispatch --created "$today" --json conclusion \
-                  --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "failure")] | length')
+                  --event workflow_dispatch --created "$today" --json conclusion,displayTitle \
+                  --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "failure")
+                             | select(.displayTitle | ascii_downcase | contains("linkedin") and (contains("only some") | not))] | length')
             echo "Manual runs today ($today): $n"
             [ "$n" -gt 0 ] && skip=true
           fi
@@ -71,6 +79,14 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # The LinkedIn jobs already turned down, so they aren't paid for again.
+      - name: Restore what earlier runs turned down
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: linkedin-turned-down-${{ github.run_id }}
+          restore-keys: linkedin-turned-down-
+
       - name: Run job search & resume generation
         # Safety net only: search (150 min) and resumes (120 min) stop
         # themselves well before this. If it ever fires, the steps below still
@@ -80,7 +96,8 @@ jobs:
           APIFY_TOKEN:      ${{ secrets.APIFY_TOKEN }}
           GEMINI_API_KEY:      ${{ secrets.GEMINI_API_KEY }}
           LOOKBACK_DAYS:    ${{ github.event.inputs.lookback_days || '3' }}
-          SOURCES:          ${{ github.event.inputs.sources || 'linkedin,indeed,glassdoor' }}
+          SOURCES:          ${{ github.event.inputs.sources || 'companies,linkedin,indeed,glassdoor' }}
+          ONLY_SEARCHES:    ${{ github.event.inputs.only_searches }}
           APIFY_CREDIT_RESERVE_USD: ${{ github.event.inputs.keep_credit || '0.30' }}
           PYTHONUNBUFFERED: '1'   # stream progress to the live log instead of in buffered bursts
         run: python scripts/run_pipeline.py

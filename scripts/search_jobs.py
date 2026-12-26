@@ -7,8 +7,7 @@ Sources:
                   from 2026-12-30 also $0.0001 per job we ask it to skip)
   2. Indeed IE  — valig/indeed-jobs-scraper (99.8% success, $0.0001/result)
   3. Glassdoor  — valig/glassdoor-jobs-scraper ($0.0004/result; SWE searches only)
-  4. Company career pages — 16 companies via RAG browser (off unless
-     SCRAPE_COMPANY_PAGES=1)
+  4. Companies' own career sites — free, see company_sites.py
 
   (IrishJobs and Jobs.ie scrapers still exist below but are disabled in main();
   see the note there.)
@@ -21,6 +20,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from decimal import Decimal
 from apify_client import ApifyClient
+
+import company_sites
 
 def _clean_token(raw):
     """The repo secret as a usable token. Pastes often carry stray spaces,
@@ -76,7 +77,9 @@ SEARCH_GROUPS = [
                         "application developer", "api developer",
                         "graduate software engineer", "junior software engineer",
                         "associate software engineer", "entry level software engineer",
-                        "software engineer intern"],
+                        "software engineer intern", "junior developer", "graduate developer",
+                        "associate developer", "technology graduate", "mainframe developer",
+                        "cobol developer"],
      "linkedin_max":   1000,
      "linkedin_all":   True,
      "linkedin_by_city": ["java developer", "software engineer", "software developer",
@@ -84,7 +87,7 @@ SEARCH_GROUPS = [
      "indeed":         ["java developer", "java software engineer", "software engineer",
                         "software developer", "software development engineer",
                         "backend developer", "full stack developer"],
-     "indeed_max":     100,
+     "indeed_max":     300,
      "glassdoor":      ["java developer", "java software engineer", "software engineer",
                         "software developer", "software development engineer",
                         "backend developer", "full stack developer"],
@@ -101,7 +104,7 @@ SEARCH_GROUPS = [
      "indeed":         ["graduate software engineer", "frontend developer",
                         ".net developer", "c++ developer", "python developer",
                         "web developer", "mobile developer"],
-     "indeed_max":     100,
+     "indeed_max":     300,
      "glassdoor":      ["graduate software engineer", ".net developer", "c++ developer",
                         "python developer", "mobile developer"],
      "glassdoor_max":  50},
@@ -119,7 +122,7 @@ SEARCH_GROUPS = [
      "linkedin_max":   1000,
      "linkedin_all":   True,
      "indeed":         ["data engineer", "ai engineer", "test automation engineer"],
-     "indeed_max":     100,
+     "indeed_max":     300,
      "glassdoor":      ["data engineer"],
      "glassdoor_max":  50},
     # Hari's other core skill (production support at HCL).
@@ -132,13 +135,16 @@ SEARCH_GROUPS = [
                         "infrastructure engineer", "systems engineer", "linux engineer",
                         "kubernetes engineer", "release engineer", "operations engineer",
                         "security engineer", "cyber security analyst", "soc analyst",
-                        "network engineer"],
+                        "network engineer", "noc engineer", "iam engineer",
+                        "observability engineer", "middleware engineer", "mainframe",
+                        "product support engineer", "customer support engineer",
+                        "escalation engineer", "incident management engineer"],
      "linkedin_max":   1000,
      "linkedin_all":   True,
      "indeed":         ["application support engineer", "production support engineer",
                         "devops engineer", "site reliability engineer",
                         "platform engineer", "cloud engineer"],
-     "indeed_max":     100,
+     "indeed_max":     300,
      "glassdoor":      ["application support engineer", "devops engineer",
                         "platform engineer", "cloud engineer"],
      "glassdoor_max":  50},
@@ -163,7 +169,9 @@ SEARCH_GROUPS = [
                         "junior IT support engineer", "graduate IT support",
                         "service desk analyst", "helpdesk analyst",
                         "desktop support engineer", "systems administrator",
-                        "IT technician", "network administrator"],
+                        "IT technician", "network administrator", "IT support specialist",
+                        "IT administrator", "IT operations analyst", "application analyst",
+                        "end user computing engineer"],
      "linkedin_max":   400,
      "indeed":         ["graduate IT support", "IT support analyst"]},
 ]
@@ -194,14 +202,15 @@ REAPPLY_AFTER_DAYS = 90
 # lookback_days to catch up. Indeed can't go past 14 days.
 LOOKBACK_DAYS = max(1, int(os.environ.get("LOOKBACK_DAYS") or 3))
 
-# The 16 career pages below go through the RAG browser — the costliest calls in
-# a run — and yielded 1 job in total in a full run (Oct 2026). Off unless asked.
-SCRAPE_COMPANY_PAGES = os.environ.get("SCRAPE_COMPANY_PAGES") == "1"
-
-# Which job boards to query (comma-separated). A retry after one board failed
-# can re-run just that board instead of paying again for the others.
+# Where to look (comma-separated): "companies" is their own career sites, the
+# rest are job boards. A retry after one board failed can re-run just that board
+# instead of paying again for the others; "companies" alone costs nothing.
 SOURCES = {s.strip().lower() for s in
-           (os.environ.get("SOURCES") or "linkedin,indeed,glassdoor").split(",") if s.strip()}
+           (os.environ.get("SOURCES") or "companies,linkedin,indeed,glassdoor").split(",") if s.strip()}
+
+# Only these LinkedIn searches (comma-separated) instead of all the ones above.
+# For a new one: run it alone, 30 days back, before it joins the daily run.
+ONLY_SEARCHES = [s.strip() for s in (os.environ.get("ONLY_SEARCHES") or "").split(",") if s.strip()]
 
 # A healthy Glassdoor run takes ~50 s; anything past this is a hung retry loop.
 GLASSDOOR_TIMEOUT_SECS = 90
@@ -224,26 +233,6 @@ SEARCH_BUDGET_MINUTES = int(os.environ.get("SEARCH_BUDGET_MINUTES") or 150)
 # search can charge at most $0.12 together; a LinkedIn run is capped to what is
 # left after that (see search_linkedin).
 CREDIT_RESERVE_USD = float(os.environ.get("APIFY_CREDIT_RESERVE_USD") or 0.30)
-
-# ── Company career pages (RAG browser fallback) ───────────────────────────────
-COMPANY_CAREER_PAGES = [
-    ("Microsoft",   "https://careers.microsoft.com/v2/global/en/locations/dublin.html",               "Full Stack"),
-    ("Google",      "https://www.google.com/about/careers/applications/jobs/results?location=Dublin,+Ireland", "Full Stack"),
-    ("Stripe",      "https://stripe.com/jobs/search?location=Dublin&teams=engineering",               "Java / Backend"),
-    ("Amazon",      "https://www.amazon.jobs/en/search?base_query=software+engineer&loc_query=Dublin%2C+Ireland", "Full Stack"),
-    ("Workday",     "https://www.workday.com/en-us/company/careers/overview.html?q=software+engineer&location=Dublin", "Full Stack"),
-    ("HubSpot",     "https://www.hubspot.com/careers/jobs?q=software+engineer&country=Ireland",       "Full Stack"),
-    ("Salesforce",  "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site?q=software+engineer&locationCountry=IE", "Full Stack"),
-    ("MongoDB",     "https://www.mongodb.com/careers/search?department=Engineering&location=Dublin%2C+Ireland", "Full Stack"),
-    ("Zendesk",     "https://jobs.zendesk.com/us/en/search-results?keywords=software+engineer&location=Dublin", "Full Stack"),
-    ("Intercom",    "https://www.intercom.com/careers/jobs?search=engineer&location=Dublin",          "Full Stack"),
-    ("Gong",        "https://www.gong.io/careers/#open-positions",                                    "Full Stack"),
-    ("Arista",      "https://www.arista.com/en/careers",                                              "Full Stack"),
-    ("Bentley",     "https://www.bentley.com/company/careers/?search=software+engineer&location=Dublin", "Full Stack"),
-    ("Canonical",   "https://canonical.com/careers/all?location=Ireland",                             "Python"),
-    ("Etsy",        "https://careers.etsy.com/?country=IE",                                           "Java / Backend"),
-    ("Fidelity",    "https://www.fidelityinternational.com/careers/",                                 "Java / Backend"),
-]
 
 # ── Experience filter ──────────────────────────────────────────────────────────
 # Hari has about 3.5 years of experience, so roles asking for more are dropped,
@@ -426,6 +415,9 @@ _HARD_NON_TECH = _words(
     r"teacher", r"tutor", r"lecturer", r"nurs(?:e|es|ing)", r"care (?:assistant|worker)",
     r"social care", r"youth", r"housing", r"veterinary", r"dental", r"dentistry",
     r"farm\w*", r"ecolog\w*", r"ombudsman", r"hydro\w*", r"critical facilities",
+    r"lqa", r"hr (?:business )?partner", r"compensation", r"physical security", r"sprinklers?",
+    r"hardware (?:test|validation|verification|design)", r"field applications? engineer",
+    r"product designer", r"control systems? engineer", r"implants?",
 )
 
 # Roles that need a language other than English.
@@ -445,7 +437,7 @@ _LANGUAGE_ROLE = _words(
 # A title with one of these is a tech role.
 _STRONG_TECH = _words(
     r"software", r"developers?", r"programmers?", r"dev ?ops", r"devsecops", r"sre",
-    r"sw engineer", r"release engineer", r"bi engineer",
+    r"sw engineer(?:ing)?", r"release engineer", r"bi engineer",
     r"site reliability", r"sde", r"swe", r"sdet", r"full[- ]?stack", r"back[- ]?end",
     r"front[- ]?end", r"web (?:engineer|developer)", r"mobile (?:engineer|developer|app\w*)",
     r"ios", r"android", r"flutter", r"react", r"angular", r"vue(?:\.?js)?", r"node(?:\.?js)?",
@@ -475,7 +467,7 @@ _STRONG_TECH = _words(
     r"quality assurance (?:engineer|analyst|tester|automation|test\w*)",
     r"testers?", r"test(?:ing)? (?:engineer|analyst|automation)", r"automation test\w*",
     r"security (?:engineer|analyst|operations|test\w*|enablement|researcher)", r"cyber\w*",
-    r"soc analyst", r"penetration", r"vulnerability", r"infosec", r"incident response",
+    r"soc (?:analyst|engineer)", r"penetration", r"vulnerability", r"infosec", r"incident response",
     r"integrations? (?:engineer|developer)", r"microservices", r"forward deployed",
     r"salesforce", r"service ?now", r"kdb", r"applied ai", r"copilot",
     r"(?:ai|data|technology|analytics)(?:,| &| and)+ (?:ai|data|technology|analytics)",
@@ -749,6 +741,33 @@ def _credit_unknown(e):
 # again, which is why related searches now share one run. The log shows what
 # each run was charged for.
 SEEN_LINKEDIN_IDS = set()
+
+# The jobs LinkedIn searches found and the filters turned down lately. A daily
+# run looks back over days the last ones covered too, and used to pay $0.00035
+# for each of these again. The workflow keeps this file from run to run.
+TURNED_DOWN_FILE = os.path.join(ROOT, ".cache", "linkedin_turned_down.json")
+TURNED_DOWN_DAYS = 35
+
+def _rules():
+    """Changes with the filters: what they turned down before may then get in."""
+    with open(os.path.abspath(__file__), "rb") as f:
+        return f"{hashlib.md5(f.read()).hexdigest()} {MAX_YEARS_EXPERIENCE:g}"
+
+def load_turned_down():
+    """LinkedIn job id → the day it was turned down."""
+    try:
+        with open(TURNED_DOWN_FILE) as f:
+            saved = json.load(f)
+        since = (datetime.now() - timedelta(days=TURNED_DOWN_DAYS)).strftime("%Y-%m-%d")
+        return {i: day for i, day in saved["jobs"].items() if day >= since} if saved["rules"] == _rules() else {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+def save_turned_down(turned_down):
+    os.makedirs(os.path.dirname(TURNED_DOWN_FILE), exist_ok=True)
+    with open(TURNED_DOWN_FILE, "w") as f:
+        json.dump({"rules": _rules(), "jobs": turned_down}, f)
+
 _LINKEDIN_JOB_ID = re.compile(r"linkedin\.com/jobs/view/(?:[^/?#]*-)?(\d{6,})")
 
 def linkedin_job_id(url):
@@ -1007,40 +1026,6 @@ def _parse_generic(text, source_name, max_results):
                 return jobs
     return jobs
 
-# ── 6. Company career pages — RAG browser ─────────────────────────────────────
-def parse_company_page(text, company, max_results=10):
-    jobs, seen = [], set()
-    title_re = re.compile(
-        r"(?:^|\n)([A-Z][A-Za-z0-9 ,./\-&'()]{5,79})"
-        r"(?:\n|\s*[-–·|]\s*)"
-        r"(?:[^\n]*(?:Dublin|Ireland|Remote)[^\n]*)",
-        re.MULTILINE
-    )
-    skip = re.compile(
-        r"^(Apply|View|Learn|Read|See|Sign|Join|Home|About|Contact|Benefits|Culture"
-        r"|Login|Life at|Jobs in|Search|Filter|Careers|Explore|Skip|Showing|Sort|Page)\b",
-        re.I
-    )
-    for m in title_re.finditer(text):
-        title = m.group(1).strip().rstrip("-–·|•").strip()
-        if not (5 < len(title) < 90) or skip.match(title):
-            continue
-        key = f"{title.lower()[:60]}_{company.lower()[:30]}"
-        if key not in seen and is_experience_appropriate(title):
-            seen.add(key)
-            jobs.append({"title": title, "company": company,
-                         "location": "Dublin, Ireland", "source": f"{company} Careers", "url": ""})
-        if len(jobs) >= max_results:
-            break
-    return jobs
-
-def search_company_careers(client, company, url, category):
-    print(f"    🏢  {company} careers page...")
-    text = rag_fetch(client, url, query=f"software engineer {company} ireland", timeout=90)
-    jobs = parse_company_page(text, company, max_results=10)
-    print(f"        {company}  → {len(jobs)} results")
-    return jobs, category
-
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def load_existing_jobs():
     if os.path.exists(JOBS_FILE):
@@ -1139,7 +1124,8 @@ def make_entry(r, category, next_num, again=False):
         "title":     title,
         "location":  loc,
         "source":    source,
-        "posted":    datetime.now().strftime("%b %Y") + (" (re-posted)" if again else ""),
+        "posted":    (datetime.strptime(r["published"], "%Y-%m-%d") if r.get("published") else datetime.now()).strftime("%b %Y")
+                     + ("" if not again else " (still open)" if source == company_sites.SOURCE else " (re-posted)"),
         "apply_url": url,
         # A job that is back gets its own resume, written for the new posting.
         "resume":    f"hari_{slug(company)}_{slug(title)}"
@@ -1150,7 +1136,7 @@ def make_entry(r, category, next_num, again=False):
     # Capture job description if the scraper returned one
     desc = _s(r.get("description", "")).strip()
     if desc:
-        entry["description"] = desc
+        entry["description"] = desc[:8000]
     return entry
 
 def rejection_reason(r, category):
@@ -1172,7 +1158,39 @@ def rejection_reason(r, category):
         return f"JD asks for >{MAX_YEARS_EXPERIENCE:g} yrs"
     return None
 
+# For a job that no search group found: these words mean operations work, any
+# other tech title that strict_category() doesn't know is taken for development.
+_OPERATIONS_TITLE = _words(
+    r"support", r"operations", r"network\w*", r"security", r"cyber\w*", r"threat", r"soc", r"incident", r"detection", r"cloud",
+    r"infrastructure", r"systems?", r"linux", r"platform", r"reliability", r"365", r"administrator", r"data ?cent(?:er|re)",
+    r"deployment", r"vulnerability", r"penetration", r"finops", r"ci", r"noc", r"iam", r"identity", r"middleware",
+    r"observability", r"escalations?",
+)
+
+def category_by_title(title):
+    return strict_category(title, "Production Support" if _OPERATIONS_TITLE.search(title) else "Full Stack")
+
+def worth_opening(r):
+    """False if a job's title alone already rules it out."""
+    title = r["title"]
+    return (is_company_allowed(r["company"]) and is_experience_appropriate(title)
+            and (is_swe_title(title) and is_relevant_title(title) or bool(_VAGUE_TITLE.search(title))))
+
 # ── Jobs the tracker already holds ─────────────────────────────────────────────
+# A company's own site and LinkedIn often name the same job differently: "Toast,
+# Inc." and "Toast", "Software Engineer - Dublin" and "Software Engineer".
+_COMPANY_EXTRAS = set("the inc incorporated ltd limited plc llc llp lp corp corporation company co gmbh ag sa se bv nv dac uc ab"
+                      " group holdings ireland irl uk emea europe international global careers jobs".split())
+_TITLE_EXTRAS   = re.compile(r"(?i)\b(?:dublin|cork|galway|limerick|waterford|ireland|irl|remote|hybrid|on-?site|[mfwd]/[mfwd]/[mfwdx]"
+                             r"|visas? support(?:ed)?|(?:jr|r|req)[-_ ]?\d{4,})\b")
+
+def same_job(company, title):
+    """What a job is called without such extras. Two jobs with the same name here
+    are one if either of them comes from the company's own site."""
+    c = re.sub(r"\(.*?\)|,? formerly .*|\|.*", " ", company.lower()).replace("amazon web services", "amazon")
+    c = "".join(w for w in re.findall(r"[a-z0-9]+", c) if w not in _COMPANY_EXTRAS) or slug(company)
+    return c, "".join(re.findall(r"[a-z0-9+#]+", _TITLE_EXTRAS.sub(" ", title.lower().replace("&", " and "))))
+
 class KnownJobs:
     """The jobs the tracker already holds, and which of them may come back.
 
@@ -1188,6 +1206,10 @@ class KnownJobs:
       - Applied or Rejected, for REAPPLY_AFTER_DAYS
     Any other job on the list stays the only one of its kind. If the dashboard's
     statuses can't be read, nothing comes back.
+
+    On its company's own site a job is certain to be open still, so any kind of
+    job comes back from there. But sites show an opening until it's filled: one
+    he applied to only comes back if it was published after that.
     """
     def __init__(self, existing, live_rows):
         days_ago  = lambda n: (datetime.now() - timedelta(days=n)).strftime("%Y-%m-%d")
@@ -1196,6 +1218,7 @@ class KnownJobs:
         self.live = None if live_rows is None else {j["id"]: j for j in live_rows}
         self.ids  = set()
         self.rows = collections.defaultdict(list)      # company + title → rows
+        self.same = collections.defaultdict(list)      # the same, by same_job()
         for j in existing:
             self.add(j)
         for j in live_rows or []:       # added on the dashboard, never in git
@@ -1206,9 +1229,11 @@ class KnownJobs:
         self.ids.add(j["id"])
         for key in {j["id"], job_id(j.get("company") or "", j.get("title") or "")}:
             self.rows[key].append(j)
+        self.same[same_job(j.get("company") or "", j.get("title") or "")].append(j)
 
-    def _done_with(self, j):
-        """True if this row no longer stands in the way of a new posting."""
+    def _done_with(self, j, published=None):
+        """True if this row no longer stands in the way of a new posting (one from
+        a company's own site if there is a `published`, its date or '')."""
         if self.live is None:
             return False
         row    = self.live.get(j["id"]) or {}       # {}: off the list
@@ -1216,16 +1241,19 @@ class KnownJobs:
         # Statuses are only ever changed on the dashboard, which dates them.
         since  = max(j.get("added") or "9999", (row.get("updated_at") or "")[:10])
         if status in ("Applied", "Rejected"):
-            return since <= self.applied_before
+            return since <= self.applied_before and (published is None or published > since)
         return status in (None, "No Longer Available") and since <= self.gone_before
 
-    def check(self, company, title, category):
+    def check(self, r, category):
         """'new', 'again' (seen before, but may come back) or 'known'."""
-        rows = self.rows.get(job_id(company, title))
+        company, title = r["company"], r["title"]
+        own  = r.get("source") == company_sites.SOURCE
+        rows = (self.rows.get(job_id(company, title)) or []) + [
+            j for j in self.same.get(same_job(company, title)) or [] if own or j.get("source") == company_sites.SOURCE]
         if not rows:
             return "new"
-        if (category in SOFTWARE_CATEGORIES and repost_id(company, title) not in self.ids
-                and all(self._done_with(j) for j in rows)):
+        if ((own or category in SOFTWARE_CATEGORIES) and repost_id(company, title) not in self.ids
+                and all(self._done_with(j, r["published"] if own else None) for j in rows)):
             return "again"
         return "known"
 
@@ -1312,23 +1340,16 @@ _ENGINEERING_WORD = re.compile(r"(?i)\b(?:software|sw|developer|engineer|program
 # ── Main ───────────────────────────────────────────────────────────────────────
 def main():
     print(f"🔍  Multi-platform job search — {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    print(f"    Sources: {', '.join(sorted(SOURCES))} (Glassdoor: SWE searches only)"
-          f"{' | 16 company sites' if SCRAPE_COMPANY_PAGES else ''}")
+    print(f"    Sources: {', '.join(sorted(SOURCES))} (Glassdoor: SWE searches only)")
     client       = ApifyClient(APIFY_TOKEN)
     # One client per board: each board's searches run one at a time in its own
     # worker thread, so no client is shared between threads.
     board_client = {b: ApifyClient(APIFY_TOKEN) for b in ("linkedin", "indeed", "glassdoor")}
     pool         = ThreadPoolExecutor(max_workers=3)
     existing     = load_existing_jobs()
-    credit       = apify_credit_left()    # raises ApifyTokenError for a bad token
     import live_jobs
     known        = KnownJobs(existing, live_jobs.fetch_live_jobs(required=False))
-    SEEN_LINKEDIN_IDS.update(known.linkedin_ids_to_skip())
-    print(f"    Lookback: {LOOKBACK_DAYS} days  |  known LinkedIn jobs skipped: {len(SEEN_LINKEDIN_IDS)}")
     print(f"    Keeping tech roles that ask for at most {MAX_YEARS_EXPERIENCE:g} years of experience")
-    if credit is not None:
-        print(f"    Apify credit left this month: ${credit:.2f}")
-    budget       = Budget()
     new_jobs     = []
     next_num     = max((j.get("num", 0) for j in existing), default=0) + 1
     dropped      = collections.Counter()
@@ -1336,16 +1357,17 @@ def main():
     tried        = []                               # searches made ...
     added_by     = collections.Counter()            # ... and jobs each one added
     linkedin     = collections.Counter()            # what became of LinkedIn's results
+    turned_down  = load_turned_down()
 
     def take(r, category):
         """Add one scraped job to the tracker, unless it's filtered out."""
         nonlocal next_num
-        reason = rejection_reason(r, category)
-        state  = None if reason else known.check(r["company"], r["title"], strict_category(r["title"], category))
-        if state == "known":
-            reason = "already in tracker"
+        state  = known.check(r, strict_category(r["title"], category))
+        reason = "already in tracker" if state == "known" else rejection_reason(r, category)
         if r.get("source") == "LinkedIn":
             linkedin[reason or "added"] += 1
+            if reason and linkedin_job_id(r["url"]):
+                turned_down[linkedin_job_id(r["url"])] = datetime.now().strftime("%Y-%m-%d")
         if reason:
             dropped[reason] += 1
             if (reason.startswith(("off-target", "JD asks")) and _ENGINEERING_WORD.search(r["title"])
@@ -1360,13 +1382,36 @@ def main():
         print(f"        ✓  [{r.get('source','?')}] {r['title']} @ {r['company']}"
               f"{'  (posted again)' if state == 'again' else ''}")
 
-    for group in SEARCH_GROUPS:
+    # Free, and first: they don't depend on Apify's token or credit.
+    if "companies" in SOURCES:
+        print("\n  📂  Companies' own career sites")
+        try:
+            for r in company_sites.search(lambda r: worth_opening(r) and known.check(r, category_by_title(r["title"])) != "known"):
+                take(r, category_by_title(r["title"]))
+        except Exception as e:
+            print(f"        ⚠  Company sites stopped on an error: {type(e).__name__}: {e}")
+        save_jobs(existing + new_jobs)
+
+    boards = [b for b in ("linkedin", "indeed", "glassdoor") if b in SOURCES]
+    if boards:
+        credit = apify_credit_left()    # raises ApifyTokenError for a bad token
+        SEEN_LINKEDIN_IDS.update(known.linkedin_ids_to_skip(), turned_down)
+        print(f"\n    Lookback: {LOOKBACK_DAYS} days  |  LinkedIn jobs skipped: {len(SEEN_LINKEDIN_IDS)}, "
+              f"{len(turned_down)} of them turned down lately")
+        if credit is not None:
+            print(f"    Apify credit left this month: ${credit:.2f}")
+    budget = Budget()
+    groups = SEARCH_GROUPS if boards else []
+    if groups and ONLY_SEARCHES:
+        groups = [{"label": "Only the searches asked for", "category": None,
+                   "linkedin": ONLY_SEARCHES, "linkedin_max": 1000, "linkedin_all": True}]
+    for group in groups:
         print(f"\n  📂  {group['label']}")
         # The boards are searched at the same time (≈3.2 GB of Apify memory
         # together, well inside the plan's limit), so a group takes as long as
         # its slowest board instead of all three added up.
         futures = {b: pool.submit(search_board, b, board_client[b], group, budget, tried)
-                   for b in ("linkedin", "indeed", "glassdoor") if b in SOURCES and group.get(b)}
+                   for b in boards if group.get(b)}
         results = [r for f in futures.values() for r in f.result()]
 
         # IrishJobs and Jobs.ie are disabled: the IrishJobs actor ignores
@@ -1376,32 +1421,19 @@ def main():
         # they cost ~1.5 min per query for zero usable results.
 
         for r in results:
-            take(r, group["category"])
+            take(r, group["category"] or category_by_title(r["title"]))
         # Save after every group, so a crash later on keeps what was found.
         save_jobs(existing + new_jobs)
+        save_turned_down(turned_down)
         if budget.stop:
             print(f"\n  ⏹  {budget.stop}: skipping the remaining searches (jobs found so far are kept)")
             break
     pool.shutdown(wait=True)
 
-    # ── Company career pages ────────────────────────────────────────────────
-    if SCRAPE_COMPANY_PAGES:
-        print("\n\n🏢  Scraping company career pages...")
-    else:
-        print("\n\n🏢  Company career pages skipped (set SCRAPE_COMPANY_PAGES=1 to enable)")
-    for (company, url, cat) in (COMPANY_CAREER_PAGES if SCRAPE_COMPANY_PAGES else []):
-        try:
-            results, category = search_company_careers(client, company, url, cat)
-            time.sleep(3)
-            for r in results:
-                take(r, category)
-        except Exception as e:
-            print(f"    ⚠  {company} failed: {e}")
-
     all_jobs = existing + new_jobs
     save_jobs(all_jobs)
     software = sum(j["category"] in SOFTWARE_CATEGORIES for j in new_jobs)
-    again    = sum(j["posted"].endswith("(re-posted)") for j in new_jobs)
+    again    = sum(j["posted"].endswith(")") for j in new_jobs)
     print(f"\n✅  Total jobs: {len(all_jobs)}  |  New today: {len(new_jobs)}"
           f"  ({software} software, support or data engineering; {again} posted again)")
     if dropped:
@@ -1417,7 +1449,7 @@ def main():
         for i in range(0, len(titles), 40):
             print("        " + " ; ".join(titles[i:i + 40]))
     try:
-        credit = apify_credit_left()
+        credit = apify_credit_left() if boards else None
     except ApifyTokenError:       # revoked mid-run: the jobs found still count
         credit = None
     if credit is not None:

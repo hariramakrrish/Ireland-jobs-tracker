@@ -95,6 +95,8 @@
   .src    { font-size: .78rem; padding: 2px 8px; border-radius: 12px; white-space: nowrap; }
   .src-indeed   { background: #fff3cd; color: #856404; }
   .src-linkedin { background: #dbeafe; color: #1e40af; }
+  .src-glassdoor { background: #dcfce7; color: #166534; }
+  .src-company  { background: #ede9fe; color: #5b21b6; }
   .posted { color: var(--grey); font-size: .8rem; white-space: nowrap; }
 
   /* Category badge */
@@ -696,9 +698,8 @@ function renderTable(jobs) {
     const st  = getStatus(j);
     const stc = st.toLowerCase().replace(/\s+/g,"-");
     const opts= STATUS_OPTS.map(o=>`<option${o===st?" selected":""}>${o}</option>`).join("");
-    const src = j.source==="Indeed"
-      ? `<span class="src src-indeed">Indeed</span>`
-      : `<span class="src src-linkedin">LinkedIn</span>`;
+    const src = `<span class="src src-${({"Indeed":"indeed","Glassdoor":"glassdoor","Company site":"company"})[j.source]||"linkedin"}">${
+      ["Indeed","Glassdoor","Company site"].includes(j.source) ? j.source : "LinkedIn"}</span>`;
     return `<tr data-id="${j.id}" data-cat="${j.category}" data-status="${st}">
       <td><input type="checkbox" class="rowchk row-select" data-id="${j.id}" onchange="onRowCheck()"/></td>
       <td class="num">${j.num}</td>
@@ -707,7 +708,7 @@ function renderTable(jobs) {
       <td class="loc">📍 ${j.location}</td>
       <td><span class="cat-badge" style="${cat(j.category)}">${j.category}</span></td>
       <td>${src}</td>
-      <td class="posted">${(j.posted||"").replace(" (re-posted)", "<br>re-posted")}</td>
+      <td class="posted">${(j.posted||"").replace(/ \((.+)\)$/, "<br>$1")}</td>
       <td><select class="status-sel status-${stc}" onchange="changeStatus('${j.id}',this)">${opts}</select></td>
       <td><div class="actions">
         <a class="btn btn-apply"  href="${j.apply_url}" target="_blank">Apply →</a>
