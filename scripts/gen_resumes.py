@@ -1366,12 +1366,16 @@ _NOT_A_SKILL = re.compile(r"""(?x)
 _SHORT_NAME = re.compile(r"^[A-Z0-9][\w.+#/-]*(?: [A-Z0-9][\w.+#/-]*){0,3}$")
 
 
+# "Familiarity with GDPR" is a weaker way to say GDPR.
+_HEDGE = re.compile(r"(?i)^(?:(?:basic|good|strong|solid|general|working) )?(?:familiarity with|familiar with|exposure to|understanding of|knowledge of|proficien(?:t|cy) (?:in|with)|experienced? (?:in|with)|awareness of)\s+(?=\S)")
+
+
 def _items(line):
     """("<b>Category</b>  –  ", [item, …]): commas inside brackets don't split."""
     head, dash, rest = line.partition("–")
     if not dash:
         head, rest = "", line
-    return (re.sub(r"\s+$", "", head) + "  –  " if dash else ""), [i.strip().rstrip(" .") for i in re.split(r"[,;]\s*(?![^()]*\))", rest) if i.strip(" .")]
+    return (re.sub(r"\s+$", "", head) + "  –  " if dash else ""), [_HEDGE.sub("", i.strip()).rstrip(" .") for i in re.split(r"[,;]\s*(?![^()]*\))", rest) if i.strip(" .")]
 
 
 def _is_a_skill(item):
