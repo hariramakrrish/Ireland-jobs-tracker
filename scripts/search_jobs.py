@@ -56,8 +56,8 @@ JOBS_FILE   = os.path.join(ROOT, "web", "data", "jobs.json")
 #
 #   linkedin          LinkedIn searches; senior titles are excluded (NO_SENIOR). They
 #                     all go in one scraper run, which merges the repeats itself.
-#   linkedin_max      Most new jobs one such run returns. A run that comes back full
-#                     is repeated for the rest (LINKEDIN_PASSES).
+#   linkedin_max      Most new jobs one such run returns. In a group with linkedin_all,
+#                     a run that comes back full is repeated for the rest.
 #   linkedin_by_city  Searches repeated for each of CITIES on a catch-up run: LinkedIn
 #                     shows at most ~1,000 jobs per search, however many there are.
 #   indeed            Indeed searches, up to indeed_max results each.
@@ -78,6 +78,7 @@ SEARCH_GROUPS = [
                         "associate software engineer", "entry level software engineer",
                         "software engineer intern"],
      "linkedin_max":   1000,
+     "linkedin_all":   True,
      "linkedin_by_city": ["java developer", "software engineer", "software developer",
                           "full stack developer"],
      "indeed":         ["java developer", "java software engineer", "software engineer",
@@ -96,6 +97,7 @@ SEARCH_GROUPS = [
                         "php developer", "ruby developer", "mobile developer",
                         "android developer", "ios developer", "game developer"],
      "linkedin_max":   1000,
+     "linkedin_all":   True,
      "indeed":         ["graduate software engineer", "frontend developer",
                         ".net developer", "c++ developer", "python developer",
                         "web developer", "mobile developer"],
@@ -115,6 +117,7 @@ SEARCH_GROUPS = [
                         "solutions engineer", "forward deployed engineer",
                         "implementation engineer"],
      "linkedin_max":   1000,
+     "linkedin_all":   True,
      "indeed":         ["data engineer", "ai engineer", "test automation engineer"],
      "indeed_max":     100,
      "glassdoor":      ["data engineer"],
@@ -131,6 +134,7 @@ SEARCH_GROUPS = [
                         "security engineer", "cyber security analyst", "soc analyst",
                         "network engineer"],
      "linkedin_max":   1000,
+     "linkedin_all":   True,
      "indeed":         ["application support engineer", "production support engineer",
                         "devops engineer", "site reliability engineer",
                         "platform engineer", "cloud engineer"],
@@ -165,7 +169,7 @@ SEARCH_GROUPS = [
 ]
 CITIES = ["Dublin, Ireland", "Cork, Ireland", "Galway, Ireland", "Limerick, Ireland"]
 CATCH_UP_DAYS   = 7       # looking back this far or more is a catch-up run
-LINKEDIN_PASSES = 3
+LINKEDIN_PASSES = 3       # for a group with linkedin_all
 
 # Results per Indeed search where a group sets no maximum of its own.
 RESULTS_PER_QUERY = 15
@@ -323,7 +327,7 @@ def exceeds_max_experience(description: str, max_years: float = MAX_YEARS_EXPERI
 # spam that floods every search query with hundreds of near-duplicate roles).
 COMPANY_BLOCKLIST = {"dataannotation", "data annotation", "joblet", "crewlia", "data robotics"}
 # Matched as whole names only (too short to match safely as a substring).
-COMPANY_BLOCKLIST_EXACT = {"hired"}
+COMPANY_BLOCKLIST_EXACT = {"hired", "begun"}
 
 def is_company_allowed(company: str) -> bool:
     c = (company or "").lower().strip()
@@ -401,7 +405,7 @@ _HARD_NON_TECH = _words(
     r"|& compliance|and compliance|& governance|and governance)",
     r"qc", r"pqa", r"csv", r"gmp", r"validation (?:engineer|specialist|analyst)", r"qualified person",
     r"(?<!ai )lab", r"laborator\w*", r"chemist", r"microbiolog\w*", r"technologist", r"clinical",
-    r"regulatory affairs", r"health (?:and|&) safety", r"ehs", r"shesq", r"lims",
+    r"regulatory affairs", r"health,? (?:and |& )?safety", r"environmental health", r"ehs", r"shesq", r"lims",
     r"data integrity",
     # hardware, electronics, field service
     r"analog", r"asic", r"fpga", r"mixed[- ]signal", r"ic design\w*", r"verification engineer",
@@ -421,7 +425,7 @@ _HARD_NON_TECH = _words(
     r"data (?:entry|verification|accuracy|assessment|review|reviewer)",
     r"teacher", r"tutor", r"lecturer", r"nurs(?:e|es|ing)", r"care (?:assistant|worker)",
     r"social care", r"youth", r"housing", r"veterinary", r"dental", r"dentistry",
-    r"farm\w*", r"ecolog\w*", r"ombudsman",
+    r"farm\w*", r"ecolog\w*", r"ombudsman", r"hydro\w*", r"critical facilities",
 )
 
 # Roles that need a language other than English.
@@ -432,6 +436,9 @@ _LANGUAGE_ROLE = _words(
     r"arabic", r"hebrew", r"greek", r"czech", r"slovak", r"hungarian", r"romanian", r"bulgarian",
     r"croatian", r"serbian", r"ukrainian", r"swedish", r"danish", r"norwegian", r"finnish",
     r"nordics?", r"icelandic", r"estonian", r"latvian", r"lithuanian", r"thai", r"vietnamese",
+    r"kazakh", r"uzbek", r"azerbaijani", r"armenian", r"georgian", r"mongolian", r"burmese", r"khmer",
+    r"tagalog", r"filipino", r"albanian", r"macedonian", r"bosnian", r"slovenian", r"catalan", r"maltese",
+    r"somali", r"swahili", r"amharic", r"kurdish", r"pashto", r"afrikaans",
     r"indonesian", r"malay", r"hindi", r"urdu", r"farsi", r"persian", r"benelux", r"dach",
 )
 
@@ -474,7 +481,9 @@ _STRONG_TECH = _words(
     r"(?:ai|data|technology|analytics)(?:,| &| and)+ (?:ai|data|technology|analytics)",
     r"sap (?:developer|abap|basis|consultant|analyst)", r"abap",
     r"mainframe", r"z/?os", r"db2", r"cobol", r"app ?ops", r"finops",
-    r"threat (?:intelligence|detection|hunt\w*|research\w*)", r"dynamics (?:365|crm|developer)",
+    r"threat (?:intelligence|detection|hunt\w*|research\w*)", r"firmware", r"rtos", r"iam engineer",
+    r"euc engineer", r"accessibility engineer", r"incident management engineer",
+    r"network operations cent(?:er|re)", r"level [1-3] engineer", r"managed services engineer", r"dynamics (?:365|crm|developer)",
 )
 _STRONG_TECH_SYMBOLS = re.compile(r"(?i)(?:\.net\b|\bc#|\bc\+\+)")
 _IT_WORD = re.compile(r"\b(?:IT|ICT)\b")     # case-sensitive: not the word "it"
@@ -531,7 +540,8 @@ def is_relevant_title(title: str) -> bool:
 # names several parts of a software stack, the other trades their own tools.
 # Tried on the 613 such titles the tracker had turned down by 2026-12-26: about
 # 75 get in, nearly all of them software jobs.
-_VAGUE_TITLE    = _words(r"engineer(?:s|ing)?", r"automation", r"integration", r"power (?:apps|platform)")
+_VAGUE_TITLE    = _words(r"engineer(?:s|ing)?", r"automation", r"integration", r"power (?:apps|platform)",
+                         r"qa", r"quality assurance")
 _SOFTWARE_SIGNS = [re.compile(p, re.IGNORECASE) for p in (
     r"\bjava\b", r"\bpython\b", r"\b(?:java|type)script\b", r"\bc#|\.net\b", r"\bc\+\+",
     r"\b(?:golang|rust|ruby|php|kotlin|scala)\b",
@@ -553,16 +563,46 @@ _OTHER_TRADE_SIGNS = _words(
     r"allen[- ]bradley", r"siemens", r"delta ?v", r"commissioning", r"iq ?/ ?oq", r"mechanical",
     r"electrical", r"instrumentation", r"manufacturing", r"clean ?room", r"pharmaceutical", r"civil",
     r"structural", r"pneumatics?", r"hydraulics?", r"schematics?", r"pcb", r"rtl", r"verilog", r"vhdl",
-    r"asic", r"fpga", r"wafer", r"semiconductor",
+    r"asic", r"fpga", r"wafer", r"semiconductor", r"cqv", r"capa", r"deviations?", r"qms",
+    r"batch (?:records?|release)", r"iso ?(?:9001|13485|14001|17025)", r"medical devices?",
+    r"laborator(?:y|ies)", r"sterile", r"haccp", r"good (?:manufacturing|distribution|laboratory|clinical) practice\w*",
+    r"building management", r"bms", r"substations?", r"high voltage", r"[hml]v", r"power (?:systems|distribution)",
+    r"aircraft",
 )
+# Other trades use some accepted titles too ("Systems Engineer" in building
+# controls, "QA Analyst" in a laboratory). Next to one of these words the title
+# is clear enough; without one, the description decides.
+_CLEARLY_TECH = _words(
+    r"software", r"sw", r"developers?", r"programmers?", r"ai", r"artificial intelligence", r"machine learning",
+    r"ml", r"llm", r"data (?:engineer\w*|scien\w*|analy\w*|platform|warehouse|modell?er)", r"analytics",
+    r"business intelligence", r"bi", r"business (?:systems? )?analyst", r"systems? analyst", r"cloud",
+    r"dev ?ops", r"devsecops", r"sre", r"site reliability", r"network", r"security", r"cyber\w*", r"threat",
+    r"penetration", r"desktop", r"help ?desk", r"service desk", r"linux", r"unix", r"windows", r"web", r"sql",
+    r"database", r"java", r"python", r"salesforce", r"service ?now", r"aws", r"azure", r"gcp", r"kubernetes",
+    r"platform", r"application support", r"embedded", r"firmware", r"information technology",
+    r"systems? (?:dev\w*|administrator|admin)", r"forward deployed", r"compiler", r"statistic\w*",
+)
+
+def _description_signs(description: str):
+    """How many different software and other-trade signs a job description has."""
+    text = description or ""
+    return (sum(bool(p.search(text)) for p in _SOFTWARE_SIGNS),
+            len({w.lower() for w in _OTHER_TRADE_SIGNS.findall(text)}))
+
+def is_other_trade_by_description(title: str, description: str) -> bool:
+    """True if an accepted title turns out to be another trade's job."""
+    if (is_software_role(title) or _CLEARLY_TECH.search(title) or _STRONG_TECH_SYMBOLS.search(title)
+            or _IT_WORD.search(title) or _TS_TITLE.search(title)):
+        return False
+    software, other = _description_signs(description)
+    return other >= 2 and other > software
 
 def is_software_by_description(title: str, description: str) -> bool:
     """True if a vague engineering title turns out to be a software job."""
     if (not _VAGUE_TITLE.search(title or "") or _LANGUAGE_ROLE.search(title)
             or _NEVER_SOFTWARE.search(title) or re.search(r"(?i)\bsales\b", title)):
         return False
-    software = sum(bool(p.search(description or "")) for p in _SOFTWARE_SIGNS)
-    other    = len({w.lower() for w in _OTHER_TRADE_SIGNS.findall(description or "")})
+    software, other = _description_signs(description)
     return software >= 3 and software > 3 * other
 
 def slug(text):
@@ -1027,7 +1067,7 @@ _STRICT_CATEGORY_RULES = [
     (re.compile(r"(?i)\b(data analyst|bi analyst|business intelligence|reporting analyst|analytics analyst|data analytics|business analyst|product analyst)\b"), "Data Analyst"),
     (re.compile(r"(?i)\b(data engineer(ing)?|etl (developer|engineer)|analytics engineer|big data (engineer|developer)|data platform engineer|data warehouse (engineer|developer)|databricks (engineer|developer)|(pl/?)?sql developer|database developer|data modell?er|snowflake (developer|engineer))\b"), "Data Engineer"),
     (re.compile(r"(?i)\b(helpdesk|help desk|service desk|desktop support|ict support|technical support|it support|l1 support|l2 support|level 1 support|level 2 support|systems? admin|system administrator|data ?cent(er|re)|information technology|it technician|desktop (technician|engineer|analyst)|end[- ]user|deskside|network (engineer|administrator|technician|support)|deployment engineer)\b"), "IT Support"),
-    (re.compile(r"(?i)\b(devops|\bsre\b|site reliability|cloud engineer|platform engineer|aws engineer|azure engineer|kubernetes|infrastructure engineer|terraform|application support|production support|reliability engineer|cloud operations|cloud platform|cloud architect|cloud developer|cloud security|cybersecurity|cyber security|security engineer|qa engineer|test automation|support engineer|support analyst|escalations? engineer|technical services engineer|disaster recovery|testers?|test (analyst|engineer)|qa (analyst|tester)|quality assurance|sdet)\b"), "Production Support"),
+    (re.compile(r"(?i)\b(devops|\bsre\b|site reliability|cloud engineer|platform engineer|aws engineer|azure engineer|kubernetes|infrastructure engineer|terraform|application support|production support|reliability engineer|cloud operations|cloud platform|cloud architect|cloud developer|cloud security|cybersecurity|cyber security|security engineer|qa engineer|test automation|support engineer|support analyst|escalations? engineer|technical services engineer|disaster recovery|testers?|test (analyst|engineer)|qa (analyst|tester)|quality assurance (engineer|analyst|tester|automation|test\w*)|sdet)\b"), "Production Support"),
     # Language before stack: "Full Stack Java Developer" is a Java role and
     # "Python Backend Engineer" a Python one; a plain "Backend Engineer" stays
     # under Java / Backend.
@@ -1120,12 +1160,15 @@ def rejection_reason(r, category):
         return "blocked company"
     if not is_experience_appropriate(title):
         return "senior title" if SENIOR_TITLE_KEYWORDS.search(title) else "manager or consultant title"
-    if ((not is_swe_title(title) or not is_relevant_title(title))
-            and not is_software_by_description(title, _s(r.get("description", "")))):
+    desc = _s(r.get("description", ""))
+    if is_swe_title(title) and is_relevant_title(title):
+        if is_other_trade_by_description(title, desc):
+            return "off-target role"
+    elif not is_software_by_description(title, desc):
         return "off-target role"
     if is_ts_search_noise(title, category):
         return "T&S search noise"
-    if exceeds_max_experience(_s(r.get("description", ""))):
+    if exceeds_max_experience(desc):
         return f"JD asks for >{MAX_YEARS_EXPERIENCE:g} yrs"
     return None
 
@@ -1251,7 +1294,7 @@ def search_board(board, client, group, budget, tried):
         if group.get("linkedin_by_city") and LOOKBACK_DAYS >= CATCH_UP_DAYS:
             searches.append((f"{group['label']}, city by city", group["linkedin_by_city"], CITIES))
         for name, queries, cities in searches:
-            for _ in range(LINKEDIN_PASSES):
+            for _ in range(LINKEDIN_PASSES if group.get("linkedin_all") else 1):
                 before = len(SEEN_LINKEDIN_IDS)
                 run(name, lambda: search_linkedin(client, queries, most, budget.credit, cities))
                 if len(SEEN_LINKEDIN_IDS) - before < most:      # not full: that was all
@@ -1370,7 +1413,7 @@ def main():
     print("    Searches that added none: " + (", ".join(s for s in dict.fromkeys(tried) if s not in added_by) or "none"))
     for why, titles in left_out.items():
         print(f"    Tech titles left out, {why} ({len(titles)}):")
-        titles = sorted(titles)[:600]
+        titles = sorted(titles)[:1200]
         for i in range(0, len(titles), 40):
             print("        " + " ; ".join(titles[i:i + 40]))
     try:
