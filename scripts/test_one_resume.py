@@ -20,6 +20,11 @@ class Spy:
         return real.models.list()
 
     def generate_content(self, **k):
+        try:
+            whole = (k["config"].system_instruction or "") + k["contents"]
+            print(f"\nprompt for {k['model']}: {real.models.count_tokens(model=k['model'], contents=whole).total_tokens} tokens")
+        except Exception as e:
+            print("couldn't count the tokens:", str(e)[:200])
         start = time.time()
         r = real.models.generate_content(**k)
         u = r.usage_metadata

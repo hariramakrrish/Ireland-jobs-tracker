@@ -39,7 +39,7 @@ except ImportError:
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
 WRITING_TEMPERATURE = 0.45
-_FALLBACK_MODEL     = "gemini-2.5-flash"       # if the key's list of models can't be read
+_FALLBACK_MODEL     = "gemini-3.8-flash"       # if the key's list of models can't be read. Google sends 2.5 Flash to a Flash-Lite now
 
 
 def _flash_rank(name):
@@ -52,7 +52,8 @@ def _flash_rank(name):
 def _model():
     """The strongest full Flash model on the API key."""
     try:
-        names = [m.name for m in _gemini_client().models.list()]
+        client = _gemini_client()              # held here: it closes itself once nobody uses it, even halfway through the list
+        names  = [m.name for m in client.models.list()]
     except Exception as e:
         print(f"  ⚠  couldn't read the list of Gemini models ({str(e)[:100]}): using {_FALLBACK_MODEL}")
         names = []
@@ -1302,18 +1303,28 @@ Answer with JSON only, a verdict for every line and the new text for the wrong o
 {{"verdicts": ["1 fine", "2 adds Kubernetes"], "rewrite": [{{"line": 2, "text": "the new line"}}]}}"""
 
 
+def _ask(client, prompt, temperature, system=None):
+    """One call to Gemini, which answers in JSON."""
+    config = dict(system_instruction=system, response_mime_type="application/json")
+    try:
+        response = client.models.generate_content(
+            model=_model(), contents=prompt, config=_genai_types.GenerateContentConfig(**config, temperature=temperature))
+    except Exception as e:
+        # From Flash 3.5 on Google ignores the temperature, and says that later models may refuse it.
+        if "temperature" not in str(e).lower():
+            raise
+        response = client.models.generate_content(
+            model=_model(), contents=prompt, config=_genai_types.GenerateContentConfig(**config))
+    return json.loads((response.text or "").strip())
+
+
 def _rewrite_lines(client, prompt, texts, keep=lambda old, new: False, temperature=0.2):
     """Asks the model which of these texts are wrong and puts its new ones in place.
     Returns how many changed. If the call fails, the texts stay as they are."""
     for attempt in range(2):
         try:
-            response = client.models.generate_content(
-                model=_model(),
-                contents=prompt,
-                config=_genai_types.GenerateContentConfig(response_mime_type="application/json", temperature=temperature),
-            )
             changed = 0
-            for fix in json.loads(response.text or "")["rewrite"]:
+            for fix in _ask(client, prompt, temperature)["rewrite"]:
                 n, new = fix["line"], fix["text"]
                 if (isinstance(n, int) and 1 <= n <= len(texts) and isinstance(new, str)
                         and 0 < len(new.strip()) <= 2 * len(texts[n - 1]) + 60 and not keep(texts[n - 1], new)):
@@ -1773,19 +1784,6 @@ def _number_of(job):
     return f"#{job.get('num') or job.get('id')}"
 
 
-def _ask(client, prompt, system):
-    response = client.models.generate_content(
-        model=_model(),
-        contents=prompt,
-        config=_genai_types.GenerateContentConfig(
-            system_instruction=system,
-            response_mime_type="application/json",
-            temperature=WRITING_TEMPERATURE,
-        ),
-    )
-    return json.loads((response.text or "").strip())
-
-
 def _strings(answer):
     """Every text in an answer, however it is nested."""
     if isinstance(answer, str):
@@ -1949,7 +1947,7 @@ Return ONLY this JSON:
 }}"""
 
     def write(note):
-        data = _ask(client, user_content + note, ELITE_SYSTEM_PROMPT)
+        data = _ask(client, user_content + note, WRITING_TEMPERATURE, ELITE_SYSTEM_PROMPT)
         names.check([t for k in data if k != "skills" for t in _strings(data[k])], data["skills"])
         lines = _read_bullets(data["bullets"], work, 7) + _read_projects(data["projects"], projects, 2)
         _only_backed(client, title, description, lines, work)
@@ -2104,7 +2102,7 @@ Return ONLY this JSON (no markdown fences):
 }}"""
 
     def write(note):
-        data = _ask(client, user_content + note, TS_SYSTEM_PROMPT)
+        data = _ask(client, user_content + note, WRITING_TEMPERATURE, TS_SYSTEM_PROMPT)
         names.check([t for k in data if k != "skills" for t in _strings(data[k])], data["skills"])
         out  = {"current": data["current"][:4], "skills": _no_papers(data["skills"], description)}
         if len(out["current"]) != 4 or len(data["hcl_java"]) < 3 or len(data["hcl_prod"]) < 4:
