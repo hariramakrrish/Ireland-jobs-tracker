@@ -441,7 +441,7 @@ async function refreshJobsData() {
     readArchivedCount(r);
     const fresh = await r.json();
     // Skip re-render if data is identical (no point flashing the table for nothing)
-    const sig = JSON.stringify([ARCHIVED_COUNT, fresh.map(j => [j.id, j.status])]);
+    const sig = JSON.stringify([ARCHIVED_COUNT, ARCHIVED_TODAY, fresh.map(j => [j.id, j.status])]);
     if (sig === window.__lastJobsSig) { lastRefreshAt = Date.now(); return; }
     window.__lastJobsSig = sig;
     // Preserve scroll position across the re-render
@@ -485,12 +485,15 @@ const STATUS_OPTS = ["Not Applied","Applied","Interviewing","Selected","Rejected
 
 let ALL_JOBS = [];
 
-// Old jobs taken off the list still count towards "Opportunities": /api/jobs
-// leaves them out of its rows and sends how many there are in a header.
-let ARCHIVED_COUNT = 0;
+// Jobs taken off the list still count towards "Opportunities" (and "New Today"
+// if they were added today): /api/jobs leaves them out of its rows and sends how
+// many there are in two headers.
+let ARCHIVED_COUNT = 0, ARCHIVED_TODAY = 0;
 function readArchivedCount(res) {
   const n = parseInt(res.headers.get("X-Archived-Counted"), 10);
   if (Number.isFinite(n)) ARCHIVED_COUNT = n;
+  const t = parseInt(res.headers.get("X-Archived-Counted-Today"), 10);
+  if (Number.isFinite(t)) ARCHIVED_TODAY = t;
 }
 
 // pending = changes made locally but not yet confirmed by the API
@@ -654,7 +657,7 @@ function renderStats(jobs) {
   document.getElementById("s-applied").textContent  = jobs.filter(j => getStatus(j)==="Applied").length;
   document.getElementById("s-interview").textContent= jobs.filter(j => getStatus(j)==="Interviewing").length;
   document.getElementById("s-rejected").textContent = jobs.filter(j => getStatus(j)==="Rejected").length;
-  document.getElementById("s-today").textContent    = jobs.filter(j => j.added === today).length;
+  document.getElementById("s-today").textContent    = jobs.filter(j => j.added === today).length + ARCHIVED_TODAY;
   document.getElementById("s-selected").textContent = jobs.filter(j => getStatus(j)==="Selected").length;
   renderHeroProgress(jobs);
 }

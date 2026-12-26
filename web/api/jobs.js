@@ -14,6 +14,7 @@ const { createClient } = require('@supabase/supabase-js');
 //   Deleted           cleared with the dashboard's "Clear NLA" button
 //   Archived          taken off the dashboard and out of its totals
 //   Archived-Counted  taken off the list, but still counted in "Opportunities"
+//                     (and in "New Today" if added today)
 // Archived rows are backed up in web/data/archive/.
 const COUNTED = 'Archived-Counted';
 const HIDDEN  = `("Deleted","Archived","${COUNTED}")`;
@@ -61,13 +62,15 @@ module.exports = async function handler(req, res) {
     // row pages via .range() until a short page comes back.
     const PAGE = 1000;
 
-    // Runs alongside the list. If it fails the list is still served, just
-    // without the header.
-    const countedArchived = supabase
+    // These run alongside the list. If one fails the list is still served, just
+    // without its header. The dashboard's "today" is the UTC date too.
+    const archived = () => supabase
       .from('jobs')
       .select('id', { count: 'exact', head: true })
-      .eq('status', COUNTED)
-      .then(r => (r.error ? null : r.count), () => null);
+      .eq('status', COUNTED);
+    const howMany = q => q.then(r => (r.error ? null : r.count), () => null);
+    const countedArchived = howMany(archived());
+    const countedToday    = howMany(archived().eq('added', new Date().toISOString().slice(0, 10)));
 
     let all = [];
     for (let from = 0; ; from += PAGE) {
@@ -89,6 +92,8 @@ module.exports = async function handler(req, res) {
     // and the daily snapshot read this endpoint too.
     const counted = await countedArchived;
     if (typeof counted === 'number') res.setHeader('X-Archived-Counted', String(counted));
+    const addedToday = await countedToday;
+    if (typeof addedToday === 'number') res.setHeader('X-Archived-Counted-Today', String(addedToday));
 
     // 10s edge cache with SWR so rapid status changes feel snappy without
     // hitting the DB on every request.
