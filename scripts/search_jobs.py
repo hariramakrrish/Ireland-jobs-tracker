@@ -604,6 +604,42 @@ def repost_id(company, title):
     one plus the month, so a job can come back at most once a month."""
     return hashlib.md5(f"{slug(company)}_{slug(title)}_{datetime.now():%Y_%m}".encode()).hexdigest()[:10]
 
+# ── Fully remote ──────────────────────────────────────────────────────────────
+# Only a company registered in Ireland can apply for an employment permit, and a
+# job that can be done from anywhere rarely comes with one. The boards file many
+# under "Ireland" or "Dublin", so the ad's text decides. Jobs that have to be done
+# from Ireland stay, and so do those with an office there.
+_END    = r"(?-i:(?![a-z]))"      # of a word; LinkedIn's texts run lines together ("Remote, IrelandDuration: 6 months")
+_REMOTE = re.compile(rf"(?i)\bremote{_END}(?! (?:access|assist|assistance|desktop|diagnostics|hands|infrastructure|it\b|management|monitoring|operations|sensing|services?|support|systems?))")
+_IRISH  = rf"(?:ireland|dublin|cork|galway|limerick){_END}"
+_IRISH_TIE = re.compile(
+    rf"(?i)\bremote(?:ly)?\b[^.\n]{{0,60}}{_IRISH}|{_IRISH}[\s,:|/(–-]*(?:fully |100% )?remote\b|\b(?:anywhere in|outside(?: of)?|from) ireland{_END}"
+    rf"|{_IRISH}(?:[ -]based)? (?:office|hub|site|hq|headquarters)\b|\b(?:offices?|hubs?|hq) (?:is |are )?(?:in|at) [^.\n]{{0,60}}{_IRISH}"
+)
+_FROM_ANYWHERE = re.compile(
+    r"(?i)\bremote(?:ly)?\b(?! (?:teams?|workforce)\b)[^.\n]{0,40}\b(?:globally|worldwide|from (?:almost )?anywhere|across the globe)\b"
+    r"(?![^.\n]{0,50}\b\w+ (?:calendar |working |business )?(?:days|weeks|months)\b)|\bglobally[ -]remote"      # not "for up to 60 days a year"
+    r"|\bhiring remotely\b|(?:fully|100 ?%) remote\b[^.\n]{0,60}\b(?:globe|europe|european union|emea|eu)\b"
+)
+_FULLY_REMOTE = re.compile(     # unless there's also an office
+    rf"(?i)(?<!not )(?<!not a )(?:fully|100 ?%|completely|entirely)[ -]remote{_END}|(?<!not )\bremote[- ]only\b|location: remote{_END}(?! in)|\bfully distributed company\b"
+    r"|\bon a (?:full-time, )?remote basis\b|(?<!not a )\bremote (?:role|position|job)\b"
+    r"|\bwork from (?:\(?almost!?\)? )?anywhere\b(?!\W{0,3}(?:polic|scheme|program|week|day|for |up to|\d))"
+)
+_OFFICE = re.compile(r"(?i)\bhybrid\b(?! (?:it\b|cloud|infrastructure|identity|environment|network|deployment|join|exchange|data|or on-prem))"
+                     r"|\bon-?site\b|\bin[- ](?:the )?office\b|\bdays? (?:a|per|/|each) ?week\b")
+
+def fully_remote(r):
+    """True for a job that can be done from anywhere."""
+    title, place, text = r["title"], r.get("location") or "", _s(r.get("description", ""))
+    if r.get("company", "").lower().startswith("jobgether"):    # passes on other companies' remote jobs
+        return bool(_REMOTE.search(text))
+    if re.search(rf"(?i){_IRISH}", title) or _IRISH_TIE.search(text):
+        return False
+    return bool(_REMOTE.search(title) and "hybrid" not in title.lower()
+                or _REMOTE.search(place) and not re.search(rf"(?i){_IRISH}", place)
+                or _FROM_ANYWHERE.search(text) or _FULLY_REMOTE.search(text) and not _OFFICE.search(text))
+
 # ── Safe string extractor (guards against scrapers returning dicts) ────────────
 def _s(val):
     """Return val if it's a non-empty string, otherwise ''."""
@@ -751,7 +787,8 @@ TURNED_DOWN_DAYS = 35
 
 def _rules():
     """Changes with the filters (the parts of this file named here): what they
-    turned down before may then get in."""
+    turned down before may then get in. A rule that only turns more away, like
+    the one on remote jobs, doesn't have to be among them."""
     with open(os.path.abspath(__file__), encoding="utf-8") as f:
         parts = f.read().split("\n# ── ")
     filters = [p for p in parts if p.startswith(("Experience filter", "Relevance allow-list", "Strict title-driven"))]
@@ -1377,14 +1414,15 @@ def main():
         """Add one scraped job to the tracker, unless it's filtered out."""
         nonlocal next_num
         state  = known.check(r, strict_category(r["title"], category))
-        reason = "already in tracker" if state == "known" else rejection_reason(r, category)
+        reason = ("already in tracker" if state == "known" else rejection_reason(r, category)
+                  or ("fully remote" if fully_remote(r) else None))
         if r.get("source") == "LinkedIn":
             linkedin[reason or "added"] += 1
             if reason and linkedin_job_id(r["url"]):
                 turned_down[linkedin_job_id(r["url"])] = datetime.now().strftime("%Y-%m-%d")
         if reason:
             dropped[reason] += 1
-            if (reason.startswith(("off-target", "JD asks")) and _ENGINEERING_WORD.search(r["title"])
+            if (reason.startswith(("off-target", "JD asks", "fully remote")) and _ENGINEERING_WORD.search(r["title"])
                     or reason.startswith("manager or") and is_relevant_title(r["title"])):
                 left_out[reason].add(f"{r['title']} @ {r['company']}")
             return

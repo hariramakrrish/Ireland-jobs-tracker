@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Openings straight from companies' own career sites: jobs in Ireland, and remote
-jobs open to all of Europe or the whole world.
+Openings in Ireland straight from companies' own career sites.
 
 Most career sites are filled from a hiring system with a public feed, so one
 reader per system covers hundreds of companies. It costs nothing (no Apify
@@ -52,23 +51,6 @@ _ELSEWHERE = re.compile(rf"(?i)northern ireland|belfast,? *(?:ireland)?|\b(?:dub
                         rf"|\b{_US} *[-–] *(?:dublin|cork|limerick|bray|ennis|wexford|waterford)\b")
 
 
-# "Remote - EMEA", "Home based - Worldwide", "Europe (remote)", "Remote, EMEA/LATAM":
-# the whole place has to be such a region, as in "Europe, Warsaw" the job is in Warsaw.
-_REMOTE = re.compile(r"(?i)(?:(?:fully |100% )?(?:remote|home[- ]based)(?: (?:roles?|in|within|across|from))?)?[\s,:()–-]*(?:the )?"
-                     r"(?:(?P<EMEA>emea|europe, middle east,? (?:and|&) africa)|(?P<Europe>europe|eu|european union|eea)"
-                     r"|(?P<Worldwide>worldwide|global(?:ly)?|anywhere(?: in the world)?))"
-                     r"[\s,:()–-]*(?:(?:fully |100% )?(?:remote(?: work)?|home[- ]based))?[\s)]*")
-# Even so, some are for one country: "Forward Deployed Engineer - Spain".
-_COUNTRIES = (r"(?:uk|united kingdom|england|london|germany|berlin|munich|france|paris|spain|madrid|barcelona|italy|milan|netherlands|amsterdam|belgium"
-              r"|poland|warsaw|portugal|lisbon|romania|bulgaria|serbia|croatia|ukraine|turkey|israel|tel aviv|dubai|uae|saudi arabia|africa|nigeria|kenya|egypt"
-              r"|india|pakistan|philippines|nordics?|sweden|denmark|norway|finland|switzerland|austria|czech\w*|hungary|greece|estonia|latvia|lithuania|cyprus"
-              r"|dach|benelux|cee|iberia|mena|apac|asia|japan|singapore|australia|canada|brazil|argentina|colombia|latam|latin america|mexico"
-              r"|u\.?s\.?a?|united states|americas?)")
-_ONE_COUNTRY = re.compile(rf"(?i)\b{_COUNTRIES}(?!\w)")
-_MUST_LIVE   = re.compile(rf"(?i)\b(?:must|need(?:s|ed)? to|ha(?:s|ve) to|required to|only|you(?:'re|’re| are)|candidates?)\b[^.\n]{{0,40}}?\b(?:based|locat\w+|resid\w+|liv(?:e|ing)|work)"
-                          rf" (?:in|from) (?:the )?{_COUNTRIES}(?!\w)(?![^.\n]{{0,60}}\b(?:or|and|/|europe|emea)\b)")
-
-
 # Not an opening: "Join our talent network", "Future opportunities".
 _NO_OPENING = re.compile(r"(?i)\btalent (?:network|pool|community|pipeline|database)|^talent pool|\bfreelance(?:r)? database|\bfuture (?:opportunit|opening)"
                          r"|\b(?:general|open|speculative|spontaneous) application|\bexpressions? of interest|\bregister (?:your )?interest|\bdon['’]t see")
@@ -79,19 +61,8 @@ def in_ireland(place):
 
 
 def where(job):
-    """The part of a job's place that is open to someone in Ireland: its Irish
-    places or 'Remote (Europe)' and the like; '' if there is none."""
-    places = [p.strip() for p in re.split(r"[;|]", job["location"]) if p.strip()]
-    irish  = [p for p in places if in_ireland(p)]
-    if irish:
-        return "; ".join(irish[:3])
-    if not _ONE_COUNTRY.search(job["title"]):
-        for p in places:
-            for part in {p, *p.split("/")}:
-                m = _REMOTE.fullmatch(part.strip())
-                if m:
-                    return f"Remote ({m.lastgroup})"
-    return ""
+    """The Irish ones of a job's places, '' if there are none."""
+    return "; ".join([p.strip() for p in re.split(r"[;|]", job["location"]) if in_ireland(p)][:3])
 
 
 # ── Fetching ──────────────────────────────────────────────────────────────────
@@ -385,9 +356,6 @@ def search(wanted, only=None):
                     refused(reader, e)
                     counts["unread"] += 1
                     continue
-            if j["location"].startswith("Remote (") and _MUST_LIVE.search(j["description"]):
-                counts["elsewhere"] += 1
-                continue
             found.append(j)
 
     started = time.time()
@@ -396,10 +364,9 @@ def search(wanted, only=None):
     for w in waiting:
         w.result()
     read_now = len(waiting) - len(failed) - sum(waiting_turn.values())
-    print(f"        {read_now} career sites read in {time.time() - started:.0f} s → {len(found)} openings, "
-          f"{sum(j['location'].startswith('Remote (') for j in found)} of them remote in Europe or worldwide"
+    print(f"        {read_now} career sites read in {time.time() - started:.0f} s → {len(found)} openings in Ireland"
           + (f"; {counts['unread']} ads couldn't be opened" if counts["unread"] else ""))
-    print(f"        left out: {counts['old']} more than a year old, {counts['elsewhere']} remote but only for people in another country")
+    print(f"        left out: {counts['old']} more than a year old")
     if failed:
         print(f"        {len(failed)} didn't answer: " + ", ".join(sorted(failed)[:60]))
     for system, n in waiting_turn.items():
