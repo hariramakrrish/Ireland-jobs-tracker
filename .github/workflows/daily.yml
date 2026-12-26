@@ -11,6 +11,9 @@ on:
       sources:
         description: 'Job boards to query, comma-separated (re-run just one after it failed)'
         default: 'linkedin,indeed,glassdoor'
+      keep_credit:
+        description: 'Stop searching when the Apify credit falls below this many dollars'
+        default: '0.30'
 
 permissions:
   contents: write
@@ -78,6 +81,7 @@ jobs:
           GEMINI_API_KEY:      ${{ secrets.GEMINI_API_KEY }}
           LOOKBACK_DAYS:    ${{ github.event.inputs.lookback_days || '3' }}
           SOURCES:          ${{ github.event.inputs.sources || 'linkedin,indeed,glassdoor' }}
+          APIFY_CREDIT_RESERVE_USD: ${{ github.event.inputs.keep_credit || '0.30' }}
           PYTHONUNBUFFERED: '1'   # stream progress to the live log instead of in buffered bursts
         run: python scripts/run_pipeline.py
 

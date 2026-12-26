@@ -54,29 +54,32 @@ JOBS_FILE   = os.path.join(ROOT, "web", "data", "jobs.json")
 # Order = priority: software engineering runs first, so running out of time or
 # Apify credit can only cut what comes after it.
 #
-#   linkedin        LinkedIn searches; senior titles are excluded (NO_SENIOR).
-#   linkedin_max    Put all of the group's LinkedIn searches in one scraper run,
-#                   which merges the repeats itself, and return up to this many
-#                   new jobs. Without it, each search is a run of its own with
-#                   RESULTS_PER_QUERY results.
-#   linkedin_plain  Searches repeated without NO_SENIOR afterwards, in case those
-#                   words ever hide a job they shouldn't. Only fetches what the
-#                   first run didn't return.
-#   indeed          Indeed searches, up to indeed_max results each.
-#   glassdoor       Glassdoor searches, up to glassdoor_max results each. It costs
-#                   4x Indeed per result, so software searches only.
+#   linkedin          LinkedIn searches; senior titles are excluded (NO_SENIOR). They
+#                     all go in one scraper run, which merges the repeats itself.
+#   linkedin_max      Most new jobs one such run returns. A run that comes back full
+#                     is repeated for the rest (LINKEDIN_PASSES).
+#   linkedin_by_city  Searches repeated for each of CITIES on a catch-up run: LinkedIn
+#                     shows at most ~1,000 jobs per search, however many there are.
+#   indeed            Indeed searches, up to indeed_max results each.
+#   glassdoor         Glassdoor searches, up to glassdoor_max results each. It costs
+#                     4x Indeed per result, so software searches only.
 #
-# Until 2026-12-26 this was 107 separate searches. Over five runs 37 of them
-# never kept a job and 76 kept nothing from Indeed or Glassdoor, while plain
-# "software engineer" stopped at its 100-job limit with more left to read. The
-# end of the log says how many jobs each search added: prune by that.
+# An extra LinkedIn search only costs what it finds that the others didn't, so
+# those lists are long. The end of the log says how many jobs each search added:
+# prune by that. (Until 2026-12-26 this was 107 separate searches; 37 of them
+# never kept a job over five runs.)
 SEARCH_GROUPS = [
     {"label": "Java, backend and software engineering", "category": "Full Stack",
-     "linkedin":       ["java developer", "software engineer", "software developer",
-                        "backend engineer", "software development engineer",
-                        "full stack developer"],
-     "linkedin_plain": ["software engineer", "java developer"],
+     "linkedin":       ["java developer", "java", "spring boot", "software engineer",
+                        "software developer", "software development engineer",
+                        "backend engineer", "full stack developer", "web developer",
+                        "application developer", "api developer",
+                        "graduate software engineer", "junior software engineer",
+                        "associate software engineer", "entry level software engineer",
+                        "software engineer intern"],
      "linkedin_max":   1000,
+     "linkedin_by_city": ["java developer", "software engineer", "software developer",
+                          "full stack developer"],
      "indeed":         ["java developer", "java software engineer", "software engineer",
                         "software developer", "software development engineer",
                         "backend developer", "full stack developer"],
@@ -85,26 +88,49 @@ SEARCH_GROUPS = [
                         "software developer", "software development engineer",
                         "backend developer", "full stack developer"],
      "glassdoor_max":  100},
-    {"label": "More software roles", "category": "Full Stack",
-     "linkedin":       ["graduate software engineer", "frontend developer",
-                        ".net developer", "c++ developer", "python developer",
-                        "data engineer", "ai engineer", "machine learning engineer",
-                        "mobile developer", "test automation engineer"],
-     "linkedin_max":   800,
+    {"label": "Other languages, web and mobile", "category": "Full Stack",
+     "linkedin":       ["frontend developer", "react developer", "angular developer",
+                        "node.js developer", "typescript developer", ".net developer",
+                        "c# developer", "c++ developer", "embedded software engineer",
+                        "python developer", "golang developer", "kotlin developer",
+                        "php developer", "ruby developer", "mobile developer",
+                        "android developer", "ios developer", "game developer"],
+     "linkedin_max":   1000,
      "indeed":         ["graduate software engineer", "frontend developer",
                         ".net developer", "c++ developer", "python developer",
-                        "data engineer", "ai engineer", "web developer",
-                        "mobile developer", "test automation engineer"],
+                        "web developer", "mobile developer"],
      "indeed_max":     100,
      "glassdoor":      ["graduate software engineer", ".net developer", "c++ developer",
-                        "python developer", "data engineer", "mobile developer"],
+                        "python developer", "mobile developer"],
+     "glassdoor_max":  50},
+    {"label": "Data, AI, testing and business systems", "category": "Full Stack",
+     "linkedin":       ["data engineer", "sql developer", "database developer",
+                        "database administrator", "etl developer", "bi developer",
+                        "power bi developer", "ai engineer", "machine learning engineer",
+                        "llm engineer", "mlops engineer", "test automation engineer",
+                        "qa engineer", "software tester", "sdet", "rpa developer",
+                        "integration developer", "integration engineer",
+                        "salesforce developer", "servicenow developer", "sap developer",
+                        "dynamics 365 developer", "power platform developer",
+                        "solutions engineer", "forward deployed engineer",
+                        "implementation engineer"],
+     "linkedin_max":   1000,
+     "indeed":         ["data engineer", "ai engineer", "test automation engineer"],
+     "indeed_max":     100,
+     "glassdoor":      ["data engineer"],
      "glassdoor_max":  50},
     # Hari's other core skill (production support at HCL).
-    {"label": "Support, DevOps and cloud", "category": "Production Support",
-     "linkedin":       ["application support engineer", "production support engineer",
+    {"label": "Support, DevOps, cloud and security", "category": "Production Support",
+     "linkedin":       ["application support engineer", "application support analyst",
+                        "production support engineer", "software support engineer",
+                        "technical support engineer", "support engineer",
                         "devops engineer", "site reliability engineer",
-                        "platform engineer", "cloud engineer", "cloud support engineer"],
-     "linkedin_max":   800,
+                        "platform engineer", "cloud engineer", "cloud support engineer",
+                        "infrastructure engineer", "systems engineer", "linux engineer",
+                        "kubernetes engineer", "release engineer", "operations engineer",
+                        "security engineer", "cyber security analyst", "soc analyst",
+                        "network engineer"],
+     "linkedin_max":   1000,
      "indeed":         ["application support engineer", "production support engineer",
                         "devops engineer", "site reliability engineer",
                         "platform engineer", "cloud engineer"],
@@ -116,22 +142,32 @@ SEARCH_GROUPS = [
      "linkedin":       ["trust and safety", "trust and safety analyst",
                         "trust and safety specialist", "policy enforcement specialist",
                         "online safety analyst", "integrity analyst"],
+     "linkedin_max":   150,
      "indeed":         ["trust and safety", "integrity analyst"]},
     {"label": "Data Scientist", "category": "Data Scientist",
-     "linkedin":       ["graduate data scientist", "junior data scientist"]},
+     "linkedin":       ["data scientist", "graduate data scientist", "junior data scientist"],
+     "linkedin_max":   200},
     {"label": "Data Analyst", "category": "Data Analyst",
-     "linkedin":       ["junior data analyst", "graduate data analyst",
-                        "associate business analyst", "data analyst graduate dublin"],
+     "linkedin":       ["data analyst", "junior data analyst", "graduate data analyst",
+                        "business analyst", "associate business analyst",
+                        "technical business analyst", "business intelligence analyst",
+                        "reporting analyst", "systems analyst"],
+     "linkedin_max":   400,
      "indeed":         ["junior data analyst", "associate business analyst"]},
     {"label": "IT Support", "category": "IT Support",
-     "linkedin":       ["junior IT support engineer", "graduate IT support",
-                        "IT support analyst", "junior systems administrator",
-                        "entry level desktop support", "associate service desk analyst",
-                        "junior helpdesk engineer"],
+     "linkedin":       ["IT support engineer", "IT support analyst",
+                        "junior IT support engineer", "graduate IT support",
+                        "service desk analyst", "helpdesk analyst",
+                        "desktop support engineer", "systems administrator",
+                        "IT technician", "network administrator"],
+     "linkedin_max":   400,
      "indeed":         ["graduate IT support", "IT support analyst"]},
 ]
+CITIES = ["Dublin, Ireland", "Cork, Ireland", "Galway, Ireland", "Limerick, Ireland"]
+CATCH_UP_DAYS   = 7       # looking back this far or more is a catch-up run
+LINKEDIN_PASSES = 3
 
-# Results per search where a group sets no maximum of its own.
+# Results per Indeed search where a group sets no maximum of its own.
 RESULTS_PER_QUERY = 15
 
 # Added to the LinkedIn searches. Senior titles are dropped anyway (see the
@@ -417,26 +453,28 @@ _STRONG_TECH = _words(
     r"data quality engineer",
     r"machine learning", r"ml", r"deep learning", r"nlp", r"llm", r"computer vision", r"mlops",
     r"ai (?:engineer|developer|scientist|researcher|enablement|software|platform|solutions?)",
-    r"ai \w+ engineer", r"artificial intelligence (?:engineer|developer|scientist)", r"agentic",
+    r"ai (?:[\w&]+ ){1,3}engineer", r"artificial intelligence (?:engineer|developer|scientist)", r"agentic",
     r"generative ai", r"gen ?ai", r"database", r"dba", r"etl", r"elt", r"snowflake",
     r"databricks", r"sql", r"power ?bi", r"tableau", r"looker",
     r"information technology", r"help ?desk", r"service desk", r"desktop support",
     r"end[- ]user (?:support|computing|services)", r"deskside", r"tech(?:nical)? support",
     r"systems? (?:administrator|admin|engineer|developer|dev(?:elopment)? engineer)", r"sysadmin", r"linux", r"unix",
     r"windows (?:engineer|administrator|support|server)", r"wintel", r"vmware", r"citrix",
-    r"active directory", r"m365", r"office 365", r"intune", r"data ?cent(?:er|re)",
-    r"network (?:(?:development )?engineer|administrator|technician|support|analyst)",
+    r"active directory", r"m365", r"(?:office|microsoft) 365", r"intune", r"data ?cent(?:er|re)",
+    r"network (?:(?:dev\w*|operations|automation|production|service|security) )?engineer",
+    r"network (?:administrator|technician|support|analyst)",
     r"applications? (?:support|developer|engineer|analyst)", r"production support",
     r"qa (?:engineer|analyst|tester|automation|test\w*)",
     r"quality assurance (?:engineer|analyst|tester|automation|test\w*)",
     r"testers?", r"test(?:ing)? (?:engineer|analyst|automation)", r"automation test\w*",
-    r"security (?:engineer|analyst|operations|test\w*|enablement)", r"cyber\w*",
+    r"security (?:engineer|analyst|operations|test\w*|enablement|researcher)", r"cyber\w*",
     r"soc analyst", r"penetration", r"vulnerability", r"infosec", r"incident response",
     r"integrations? (?:engineer|developer)", r"microservices", r"forward deployed",
     r"salesforce", r"service ?now", r"kdb", r"applied ai", r"copilot",
     r"(?:ai|data|technology|analytics)(?:,| &| and)+ (?:ai|data|technology|analytics)",
     r"sap (?:developer|abap|basis|consultant|analyst)", r"abap",
-    r"mainframe", r"cobol", r"dynamics (?:365|crm|developer)",
+    r"mainframe", r"z/?os", r"db2", r"cobol", r"app ?ops", r"finops",
+    r"threat (?:intelligence|detection|hunt\w*|research\w*)", r"dynamics (?:365|crm|developer)",
 )
 _STRONG_TECH_SYMBOLS = re.compile(r"(?i)(?:\.net\b|\bc#|\bc\+\+)")
 _IT_WORD = re.compile(r"\b(?:IT|ICT)\b")     # case-sensitive: not the word "it"
@@ -473,7 +511,7 @@ _WEAK_TECH = _words(
 
 def is_relevant_title(title: str) -> bool:
     """True if the title names a role in one of Hari's domains."""
-    t = title or ""
+    t = re.sub(r"(?i)\bengineers\b", "Engineer", title or "")
     if _LANGUAGE_ROLE.search(t):
         return False
     if is_software_role(t):
@@ -487,6 +525,45 @@ def is_relevant_title(title: str) -> bool:
     if _SOFT_NON_TECH.search(t):
         return False
     return bool(_WEAK_TECH.search(t))
+
+# A title too vague for the lists above ("Automation Engineer", "Graduate
+# Engineer", "Ops Engineer") is settled by the job description: a software job
+# names several parts of a software stack, the other trades their own tools.
+# Tried on the 613 such titles the tracker had turned down by 2026-12-26: about
+# 75 get in, nearly all of them software jobs.
+_VAGUE_TITLE    = _words(r"engineer(?:s|ing)?", r"automation", r"integration", r"power (?:apps|platform)")
+_SOFTWARE_SIGNS = [re.compile(p, re.IGNORECASE) for p in (
+    r"\bjava\b", r"\bpython\b", r"\b(?:java|type)script\b", r"\bc#|\.net\b", r"\bc\+\+",
+    r"\b(?:golang|rust|ruby|php|kotlin|scala)\b",
+    r"\b(?:react(?:\.?js)?(?! (?:to|quickly|fast))|angular|vue(?:\.?js)?|node\.?js|spring boot|django|flask)\b",
+    r"\b(?:sql|postgres\w*|mysql|mongodb|redis|db2|nosql)\b",
+    r"\b(?:git|github|gitlab|bitbucket)\b",
+    r"\b(?:ci ?/ ?cd|jenkins|continuous (?:integration|delivery|deployment)|azure devops)\b",
+    r"\b(?:docker|kubernetes|k8s|openshift)\b", r"\b(?:terraform|ansible|cloudformation)\b",
+    r"\b(?:aws|azure(?! devops)|gcp|google cloud)\b", r"\b(?:linux|unix|bash|shell script\w*)\b",
+    r"\b(?:apis?|microservices?|graphql)\b",
+    r"\b(?:selenium|playwright|cypress|junit|unit test\w*|postman|appium)\b",
+    r"\b(?:uipath|rpa|power automate|blue prism)\b",
+    r"\b(?:software (?:engineer|develop)\w*|coding|codebase|full[- ]stack|back[- ]?end|front[- ]?end"
+    r"|(?<!azure )devops|observability)\b",
+    r"\b(?:pytorch|tensorflow|llms?|machine learning)\b",
+)]
+_OTHER_TRADE_SIGNS = _words(
+    r"plc", r"scada", r"hmi", r"hvac", r"c?gmp", r"gxp", r"autocad", r"solidworks", r"revit", r"rockwell",
+    r"allen[- ]bradley", r"siemens", r"delta ?v", r"commissioning", r"iq ?/ ?oq", r"mechanical",
+    r"electrical", r"instrumentation", r"manufacturing", r"clean ?room", r"pharmaceutical", r"civil",
+    r"structural", r"pneumatics?", r"hydraulics?", r"schematics?", r"pcb", r"rtl", r"verilog", r"vhdl",
+    r"asic", r"fpga", r"wafer", r"semiconductor",
+)
+
+def is_software_by_description(title: str, description: str) -> bool:
+    """True if a vague engineering title turns out to be a software job."""
+    if (not _VAGUE_TITLE.search(title or "") or _LANGUAGE_ROLE.search(title)
+            or _NEVER_SOFTWARE.search(title) or re.search(r"(?i)\bsales\b", title)):
+        return False
+    software = sum(bool(p.search(description or "")) for p in _SOFTWARE_SIGNS)
+    other    = len({w.lower() for w in _OTHER_TRADE_SIGNS.findall(description or "")})
+    return software >= 3 and software > 3 * other
 
 def slug(text):
     text = re.sub(r"[^a-z0-9\s]", "", text.lower().strip())
@@ -663,20 +740,19 @@ def rag_fetch(client, url, query="software engineer ireland", timeout=120):
 # search has shown it. If it ever stops, the rest of the run searches without.
 _OPERATORS_WORK = None
 
-def search_linkedin(client, queries, max_results=RESULTS_PER_QUERY, credit=None, plain=False):
+def search_linkedin(client, queries, max_results, credit=None, cities=None):
     """
-    One run of the LinkedIn scraper for all the given searches; the scraper
-    merges the repeats between them. NO_SENIOR is added to each, unless `plain`.
+    One run of the LinkedIn scraper for all the given searches, in all of
+    Ireland or in each of the given cities; the scraper merges the repeats.
     (LinkedIn's own experience-level filter does nothing for visitors who aren't
     logged in, which is how the scraper sees the site.)
     """
     global _OPERATORS_WORK
     items, info = [], {}
-    for operators in ((False,) if plain or _OPERATORS_WORK is False else (True, False)):
-        # $0.0001/job + $0.00025 for its details, $0.0001 per known job skipped
-        # (a search never goes past 1000 jobs), plus the start fee. Apify
-        # refuses a cap above the credit that's left.
-        max_usd = max_results * 0.00035 + 1000 * len(queries) * 0.0001 + 0.02
+    for operators in ((False,) if _OPERATORS_WORK is False else (True, False)):
+        # $0.0001/job + $0.00025 for its details, $0.0001 per known job skipped,
+        # plus the start fee. Apify refuses a cap above the credit that's left.
+        max_usd = max_results * 0.00035 + len(SEEN_LINKEDIN_IDS) * 0.0001 + 0.02
         if credit is not None:
             max_usd = min(max_usd, credit - 0.15)
         failed = False
@@ -686,7 +762,7 @@ def search_linkedin(client, queries, max_results=RESULTS_PER_QUERY, credit=None,
                 {
                     **({"boolean_search_strings": [q + NO_SENIOR for q in queries]} if operators
                        else {"jobs_titles": list(queries)}),
-                    "location":            "Ireland",
+                    **({"cities": list(cities)} if cities else {"location": "Ireland"}),
                     "jobs_entries":        max_results,
                     "include_job_details": True,   # full description, used for tailoring
                     "job_post_time":       str(LOOKBACK_DAYS * 86400),
@@ -702,7 +778,7 @@ def search_linkedin(client, queries, max_results=RESULTS_PER_QUERY, credit=None,
             if any(s in str(e).lower() for s in _NO_RETRY):
                 break
             failed = True
-        if items and not plain and _OPERATORS_WORK is None:
+        if items and _OPERATORS_WORK is None:
             _OPERATORS_WORK = operators
         # Once NO_SENIOR is known to work, nothing back simply means nothing new.
         if items or (_OPERATORS_WORK and not failed):
@@ -725,7 +801,7 @@ def search_linkedin(client, queries, max_results=RESULTS_PER_QUERY, credit=None,
             jobs.append({"title": title, "company": company,
                          "location": loc, "source": "LinkedIn", "url": url,
                          "description": desc[:6000] if desc else ""})
-    what = f"'{queries[0]}'" if len(queries) == 1 else f"{len(queries)} searches in one run"
+    what = f"{len(queries)} searches in one run" + (f", in each of {len(cities)} cities" if cities else "")
     if info.get("status") not in (None, "", "SUCCEEDED"):
         print(f"        ⚠  LinkedIn run ended as {info['status']}; using what it collected")
     charged = ", ".join(f"{n} {event}" for event, n in sorted(info.get("charged", {}).items()) if n)
@@ -1043,8 +1119,9 @@ def rejection_reason(r, category):
     if not is_company_allowed(r.get("company", "")):
         return "blocked company"
     if not is_experience_appropriate(title):
-        return "senior title"
-    if not is_swe_title(title) or not is_relevant_title(title):
+        return "senior title" if SENIOR_TITLE_KEYWORDS.search(title) else "manager or consultant title"
+    if ((not is_swe_title(title) or not is_relevant_title(title))
+            and not is_software_by_description(title, _s(r.get("description", "")))):
         return "off-target role"
     if is_ts_search_noise(title, category):
         return "T&S search noise"
@@ -1148,7 +1225,7 @@ class Budget:
             self.stop = str(e)
             return False
         if self.credit is not None and self.credit < CREDIT_RESERVE_USD:
-            self.stop = f"Apify credit nearly used up (${self.credit:.2f} left)"
+            self.stop = f"Apify credit is down to ${self.credit:.2f} (keeping ${CREDIT_RESERVE_USD:.2f})"
             return False
         return True
 
@@ -1168,15 +1245,17 @@ def search_board(board, client, group, budget, tried):
             tried.append(f"{board}: {name}")
             found.extend(jobs)
 
-    if board == "linkedin" and group.get("linkedin_max"):
+    if board == "linkedin":
         most = group["linkedin_max"]
-        run(group["label"], lambda: search_linkedin(client, group["linkedin"], most, budget.credit))
-        if group.get("linkedin_plain"):
-            run(f"{group['label']}, senior titles included", lambda: search_linkedin(
-                client, group["linkedin_plain"], most, budget.credit, plain=True))
-    elif board == "linkedin":
-        for q in group["linkedin"]:
-            run(q, lambda: search_linkedin(client, [q], credit=budget.credit))
+        searches = [(group["label"], group["linkedin"], None)]
+        if group.get("linkedin_by_city") and LOOKBACK_DAYS >= CATCH_UP_DAYS:
+            searches.append((f"{group['label']}, city by city", group["linkedin_by_city"], CITIES))
+        for name, queries, cities in searches:
+            for _ in range(LINKEDIN_PASSES):
+                before = len(SEEN_LINKEDIN_IDS)
+                run(name, lambda: search_linkedin(client, queries, most, budget.credit, cities))
+                if len(SEEN_LINKEDIN_IDS) - before < most:      # not full: that was all
+                    break
     else:
         search = {"indeed": search_indeed, "glassdoor": search_glassdoor}[board]
         for q in group[board]:
@@ -1213,19 +1292,22 @@ def main():
     left_out     = collections.defaultdict(set)     # reason → engineering titles
     tried        = []                               # searches made ...
     added_by     = collections.Counter()            # ... and jobs each one added
+    linkedin     = collections.Counter()            # what became of LinkedIn's results
 
     def take(r, category):
         """Add one scraped job to the tracker, unless it's filtered out."""
         nonlocal next_num
         reason = rejection_reason(r, category)
+        state  = None if reason else known.check(r["company"], r["title"], strict_category(r["title"], category))
+        if state == "known":
+            reason = "already in tracker"
+        if r.get("source") == "LinkedIn":
+            linkedin[reason or "added"] += 1
         if reason:
             dropped[reason] += 1
-            if reason not in ("senior title", "blocked company") and _ENGINEERING_WORD.search(r["title"]):
+            if (reason.startswith(("off-target", "JD asks")) and _ENGINEERING_WORD.search(r["title"])
+                    or reason.startswith("manager or") and is_relevant_title(r["title"])):
                 left_out[reason].add(f"{r['title']} @ {r['company']}")
-            return
-        state = known.check(r["company"], r["title"], strict_category(r["title"], category))
-        if state == "known":
-            dropped["already in tracker"] += 1
             return
         entry = make_entry(r, category, next_num, again=(state == "again"))
         new_jobs.append(entry)
@@ -1281,12 +1363,16 @@ def main():
           f"  ({software} software, support or data engineering; {again} posted again)")
     if dropped:
         print("    Filtered out: " + ", ".join(f"{n} {why}" for why, n in dropped.most_common()))
+    if linkedin:
+        print(f"    LinkedIn alone: {sum(linkedin.values())} results: "
+              + ", ".join(f"{n} {why}" for why, n in linkedin.most_common()))
     print("    Jobs added per search: " + (", ".join(f"{n} {s}" for s, n in added_by.most_common()) or "none"))
-    print("    Searches that added none: " + (", ".join(s for s in tried if s not in added_by) or "none"))
+    print("    Searches that added none: " + (", ".join(s for s in dict.fromkeys(tried) if s not in added_by) or "none"))
     for why, titles in left_out.items():
-        shown = sorted(titles)[:80]
-        print(f"    Engineering titles left out, {why} ({len(titles)}): " + " ; ".join(shown)
-              + (" ; …" if len(titles) > len(shown) else ""))
+        print(f"    Tech titles left out, {why} ({len(titles)}):")
+        titles = sorted(titles)[:600]
+        for i in range(0, len(titles), 40):
+            print("        " + " ; ".join(titles[i:i + 40]))
     try:
         credit = apify_credit_left()
     except ApifyTokenError:       # revoked mid-run: the jobs found still count
